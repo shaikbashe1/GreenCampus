@@ -1,0 +1,212 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/figtree';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Every colour in the app comes from here. Status colours are for status and urgency only. */
+:root {
+  color-scheme: light;
+  --paper: #f5f7f4;
+  --surface: #ffffff;
+  --sunken: #ebefe9;
+  --ink: #1c2b22;
+  --muted: #52635a;
+  --line: #d9e0d8;
+  --line-strong: #7f8e85;
+  --canopy: #14532d;
+  --on-canopy: #ffffff;
+  --on-canopy-muted: #c4dccb;
+  --canopy-raised: #1f6a3c;
+  --brand: #14532d;
+  --leaf: #2f855a;
+  --leaf-strong: #276f4b;
+  --leaf-tint: #e2f0e7;
+  --on-leaf: #ffffff;
+  --focus: #14532d;
+
+  --pending: #8a5a00;
+  --pending-tint: #fff1cc;
+  --progress: #1d4ed8;
+  --progress-tint: #dbeafe;
+  --resolved: #166534;
+  --resolved-tint: #dcfce7;
+  --urgent: #b91c1c;
+  --urgent-tint: #fee2e2;
+
+  /* Campus map: stronger green means more urgent open work. */
+  --map-0: #ffffff;
+  --map-1: #dcebdd;
+  --map-2: #a9d0b1;
+  --map-3: #63a57c;
+  --map-4: #14532d;
+  --on-map-low: #1c2b22;
+  --on-map-high: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #0f1712;
+  --surface: #17211b;
+  --sunken: #1f2b24;
+  --ink: #e6ede7;
+  --muted: #a5b5aa;
+  --line: #2c3b32;
+  --line-strong: #74867b;
+  --canopy: #0c2a18;
+  --canopy-raised: #17452a;
+  --brand: #a7dfb9;
+  --leaf: #2f855a;
+  --leaf-strong: #3a966a;
+  --leaf-tint: #1b3527;
+  --focus: #a7dfb9;
+
+  --pending: #f3c969;
+  --pending-tint: #3a2d0a;
+  --progress: #a3c3ff;
+  --progress-tint: #172a55;
+  --resolved: #8be3ab;
+  --resolved-tint: #123522;
+  --urgent: #fca5a5;
+  --urgent-tint: #4a1919;
+
+  --map-0: #17211b;
+  --map-1: #1f3d2c;
+  --map-2: #2b6044;
+  --map-3: #6fb98d;
+  --map-4: #c2f0d1;
+  --on-map-low: #e6ede7;
+  --on-map-high: #0f1712;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-canopy: var(--canopy);
+  --color-canopy-raised: var(--canopy-raised);
+  --color-on-canopy: var(--on-canopy);
+  --color-on-canopy-muted: var(--on-canopy-muted);
+  --color-brand: var(--brand);
+  --color-leaf: var(--leaf);
+  --color-leaf-strong: var(--leaf-strong);
+  --color-leaf-tint: var(--leaf-tint);
+  --color-on-leaf: var(--on-leaf);
+  --color-focus: var(--focus);
+  --color-pending: var(--pending);
+  --color-pending-tint: var(--pending-tint);
+  --color-progress: var(--progress);
+  --color-progress-tint: var(--progress-tint);
+  --color-resolved: var(--resolved);
+  --color-resolved-tint: var(--resolved-tint);
+  --color-urgent: var(--urgent);
+  --color-urgent-tint: var(--urgent-tint);
+
+  --font-sans: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Figtree Variable', system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.15;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+  body {
+    min-height: 100dvh;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 650;
+    color: var(--brand);
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button,
+  [role='button'],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .on-canopy :focus-visible {
+    outline-color: #ffffff;
+  }
+  dialog::backdrop {
+    background: rgb(15 23 18 / 0.55);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes gc-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes gc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+}

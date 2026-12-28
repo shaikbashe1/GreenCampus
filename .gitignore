@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.data/
+uploads/
+coverage/
+screenshots/
+*.log
+.DS_Store
+
+# Local tool settings
+.claude/

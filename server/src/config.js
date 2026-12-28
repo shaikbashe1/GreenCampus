@@ -1,0 +1,95 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import path from 'node:path'
+import dotenv from 'dotenv'
+
+export const ROOT = path.resolve(import.meta.dirname, '..', '..')
+const isTest = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST)
+
+// Tests must never pick up real SMTP or database settings from a developer's .env.
+if (!isTest) dotenv.config({ path: path.join(ROOT, '.env'), quiet: true })
+
+const env = (key, fallback = '') => {
+  const value = process.env[key]
+  return value === undefined || value.trim() === '' ? fallback : value.trim()
+}
+const number = (key, fallback) => {
+  const value = Number(env(key, String(fallback)))
+  return Number.isFinite(value) && value > 0 ? value : fallback
+}
+const flag = (key) => ['on', 'true', '1', 'yes'].includes(env(key).toLowerCase())
+
+const isProduction = env('NODE_ENV') === 'production'
+const dataDir = path.join(ROOT, '.data')
+
+function jwtSecret() {
+  const fromEnv = env('JWT_SECRET')
+  if (fromEnv) return fromEnv
+  if (isTest) return 'test-secret-used-only-by-the-automated-tests'
+  if (isProduction) throw new Error('Set JWT_SECRET before starting in production.')
+  // Development convenience: keep one generated secret so restarts do not sign everyone out.
+  const file = path.join(dataDir, 'jwt-secret')
+  if (!existsSync(file)) {
+    mkdirSync(dataDir, { recursive: true })
+    writeFileSync(file, randomBytes(48).toString('base64url'))
+  }
+  return readFileSync(file, 'utf8').trim()
+}
+
+export const config = {
+  isTest,
+  isProduction,
+  // Hosts such as Render set PORT. SERVER_PORT wins, so a tool that sets PORT for the website cannot clash.
+  port: number('SERVER_PORT', number('PORT', 5000)),
+  dataDir,
+  uploadDir: isTest ? path.join(dataDir, 'test-uploads') : path.join(ROOT, 'uploads'),
+  clientDist: path.join(ROOT, 'client', 'dist'),
+
+  mongoUri: env('MONGODB_URI'),
+  localMongo: { port: number('LOCAL_MONGO_PORT', 27027), dbName: 'greencampus' },
+
+  jwtSecret: jwtSecret(),
+  // Render provides RENDER_EXTERNAL_URL, so a fresh deployment has working links without extra setup.
+  publicUrl: env('PUBLIC_URL', env('RENDER_EXTERNAL_URL', 'http://localhost:5173')).replace(/\/+$/, ''),
+  timezone: env('TIMEZONE', 'Asia/Kolkata'),
+  trustProxy: flag('TRUST_PROXY') || Boolean(env('RENDER')),
+  seedOnStart: flag('SEED_ON_START'),
+
+  admin: {
+    name: env('ADMIN_NAME', 'Campus Admin'),
+    email: env('ADMIN_EMAIL').toLowerCase(),
+    password: env('ADMIN_PASSWORD'),
+    twoFactor: flag('ADMIN_2FA'),
+  },
+
+  seed: {
+    password: env('SEED_PASSWORD'),
+    studentEmail: env('SEED_STUDENT_EMAIL', 'student@example.com').toLowerCase(),
+    facultyEmail: env('SEED_FACULTY_EMAIL', 'faculty@example.com').toLowerCase(),
+    itHodEmail: env('SEED_IT_HOD_EMAIL', 'it.hod@example.com').toLowerCase(),
+    cseHodEmail: env('SEED_CSE_HOD_EMAIL', 'cse.hod@example.com').toLowerCase(),
+    pendingEmail: env('SEED_PENDING_EMAIL', 'pending@example.com').toLowerCase(),
+  },
+
+  smtp: {
+    host: env('SMTP_HOST'),
+    port: number('SMTP_PORT', 587),
+    user: env('SMTP_USER'),
+    pass: env('SMTP_PASS'),
+    from: env('SMTP_FROM', 'GreenCampus <no-reply@example.com>'),
+    redirectTo: env('EMAIL_REDIRECT_TO'),
+  },
+
+  cloudinary: {
+    cloudName: env('CLOUDINARY_CLOUD_NAME'),
+    apiKey: env('CLOUDINARY_API_KEY'),
+    apiSecret: env('CLOUDINARY_API_SECRET'),
+  },
+
+  securityPhone: env('SECURITY_PHONE'),
+  overdueMinutes: {
+    high: number('OVERDUE_HIGH_MINUTES', 24 * 60),
+    medium: number('OVERDUE_MEDIUM_MINUTES', 72 * 60),
+    low: number('OVERDUE_LOW_MINUTES', 7 * 24 * 60),
+  },
+}

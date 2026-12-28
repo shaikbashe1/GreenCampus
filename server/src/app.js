@@ -1,0 +1,89 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import compression from 'compression'
+import cookieParser from 'cookie-parser'
+import express from 'express'
+import helmet from 'helmet'
+import { config } from './config.js'
+import { loadUser, requireAuth } from './middleware/auth.js'
+import { apiNotFound, errorHandler } from './middleware/errors.js'
+import { apiLimiter } from './middleware/limits.js'
+import accountRoutes from './routes/auth.js'
+import adminRoutes from './routes/admin.js'
+import analyticsRoutes from './routes/analytics.js'
+import approvalRoutes from './routes/approvals.js'
+import idDocumentRoutes from './routes/idDocuments.js'
+import issueRoutes from './routes/issues.js'
+import locationRoutes from './routes/locations.js'
+import notificationRoutes from './routes/notifications.js'
+import publicRoutes from './routes/public.js'
+
+export function createApp() {
+  const app = express()
+  app.disable('x-powered-by')
+  if (config.trustProxy) app.set('trust proxy', 1)
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          'img-src': ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com'],
+          'connect-src': ["'self'", 'ws:', 'wss:'],
+          'font-src': ["'self'", 'data:'],
+          // A phone demo uses plain http over the laptop's address.
+          'upgrade-insecure-requests': config.isProduction ? [] : null,
+        },
+      },
+      strictTransportSecurity: config.isProduction,
+      crossOriginOpenerPolicy: config.isProduction,
+      originAgentCluster: false,
+    }),
+  )
+  app.use(compression())
+  app.use(cookieParser())
+  app.use(express.json({ limit: '100kb' }))
+
+  app.get('/api/health', (req, res) => res.json({ ok: true, name: 'GreenCampus', time: new Date().toISOString() }))
+
+  app.use('/api', apiLimiter, loadUser)
+  app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
+  app.use('/api/public', publicRoutes)
+  app.use('/api/auth', accountRoutes)
+  app.use('/api/id-documents', idDocumentRoutes)
+  app.use('/api/approvals', approvalRoutes)
+  app.use('/api/admin', adminRoutes)
+  app.use('/api/locations', locationRoutes)
+  app.use('/api/issues', issueRoutes)
+  app.use('/api/notifications', notificationRoutes)
+  // Adds /api/dashboard, /api/leaderboard and /api/insights.
+  app.use('/api', analyticsRoutes)
+  app.use('/api', apiNotFound)
+
+  // Issue photos are for people with an account, so the address alone is not enough.
+  app.use(
+    '/uploads',
+    loadUser,
+    requireAuth,
+    express.static(config.uploadDir, { index: false, dotfiles: 'deny', immutable: true, maxAge: '7d', cacheControl: true }),
+    (req, res) => res.status(404).end(),
+  )
+
+  // After "npm run build" this one server also serves the website.
+  if (existsSync(path.join(config.clientDist, 'index.html'))) {
+    app.use(
+      express.static(config.clientDist, {
+        setHeaders: (res, file) => {
+          const hashed = file.includes(`${path.sep}assets${path.sep}`)
+          res.set('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'no-cache')
+        },
+      }),
+    )
+    app.get('/{*path}', (req, res) => res.sendFile(path.join(config.clientDist, 'index.html')))
+  }
+
+  app.use(errorHandler)
+  return app
+}

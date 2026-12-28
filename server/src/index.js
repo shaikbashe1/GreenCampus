@@ -16,7 +16,18 @@ if (config.seedOnStart) {
 
 const server = http.createServer(createApp())
 attachRealtime(server)
+server.on('error', async (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Port ${config.port} is already in use. Close the other program, or change SERVER_PORT in .env.`)
+  } else {
+    console.error('The server could not start.', error)
+  }
+  await disconnectDb().catch(() => {})
+  process.exit(1)
+})
+let stopJobs = () => {}
 server.listen(config.port, async () => {
+  stopJobs = startJobs()
   console.log(`GreenCampus server ready at http://localhost:${config.port}`)
   if (!config.isProduction) {
     const addresses = Object.values(networkInterfaces())
@@ -31,7 +42,6 @@ server.listen(config.port, async () => {
     console.log('There is no campus admin yet. Run "npm run seed" to create the admin and the demo data.')
   }
 })
-const stopJobs = startJobs()
 
 let stopping = false
 async function stop() {

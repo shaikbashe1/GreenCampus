@@ -306,13 +306,14 @@ const hideSchema = z.object({
 export async function hideIssue(ref, user, body) {
   const issue = await findIssue(ref, user)
   const { kind, reason } = parse(hideSchema, body)
-  // Finished work keeps its rating and stays in the figures.
-  const explain = () => conflict('This issue is already resolved, so it stays on record.')
-  if (issue.status === 'resolved') throw explain()
+  // An HOD cannot remove finished work, so a poor rating stays in the figures. The campus admin can take down abuse.
+  const allowed = isCampusAdmin(user) ? {} : { status: NOT_RESOLVED }
+  const explain = () => conflict('This issue is already resolved, so only the campus admin can remove it.')
+  if (issue.status === 'resolved' && !isCampusAdmin(user)) throw explain()
 
   const now = new Date()
   const hidden = await Issue.findOneAndUpdate(
-    { ...scopeFor(user), _id: issue._id, status: NOT_RESOLVED },
+    { ...scopeFor(user), _id: issue._id, ...allowed },
     {
       $set: { hidden: { by: user._id, kind, reason, at: now } },
       $push: { history: entry(user, 'hidden', { note: `${kind === 'spam' ? 'Spam' : 'Duplicate'}: ${reason}`, at: now }) },

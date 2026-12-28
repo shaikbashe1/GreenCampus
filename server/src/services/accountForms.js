@@ -96,12 +96,15 @@ const wholeNumber = (fallback, max) =>
   })
 export const paging = { page: wholeNumber(1, 100_000), limit: wholeNumber(20, 100) }
 
-export async function paged(model, filter, { page, limit, sort, populate, select }) {
+// A page past the end gives the last page, so approving everyone on it never leaves an empty screen.
+export async function paged(model, filter, { page: asked, limit, sort, populate, select }) {
+  const total = await model.countDocuments(filter)
+  const pages = Math.max(1, Math.ceil(total / limit))
+  const page = Math.min(asked, pages)
   const query = model.find(filter).sort(sort).skip((page - 1) * limit).limit(limit)
   if (populate) query.populate(populate)
   if (select) query.select(select)
-  const [docs, total] = await Promise.all([query, model.countDocuments(filter)])
-  return { docs, page, pages: Math.max(1, Math.ceil(total / limit)), total }
+  return { docs: await query, page, pages, total }
 }
 
 // Matches the typed text anywhere, treating it as plain text and never as a pattern.

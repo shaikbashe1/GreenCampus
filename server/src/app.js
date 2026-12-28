@@ -4,6 +4,7 @@ import compression from 'compression'
 import cookieParser from 'cookie-parser'
 import express from 'express'
 import helmet from 'helmet'
+import mongoose from 'mongoose'
 import { config } from './config.js'
 import { loadUser, requireAuth } from './middleware/auth.js'
 import { apiNotFound, errorHandler } from './middleware/errors.js'
@@ -43,7 +44,10 @@ export function createApp() {
   app.use(cookieParser())
   app.use(express.json({ limit: '100kb' }))
 
-  app.get('/api/health', (req, res) => res.json({ ok: true, name: 'GreenCampus', time: new Date().toISOString() }))
+  app.get('/api/health', (req, res) => {
+    const ok = mongoose.connection.readyState === mongoose.ConnectionStates.connected
+    res.status(ok ? 200 : 503).json({ ok, name: 'GreenCampus', time: new Date().toISOString() })
+  })
 
   app.use('/api', apiLimiter, loadUser)
   app.use('/api', (req, res, next) => {

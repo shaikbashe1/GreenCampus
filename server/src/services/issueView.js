@@ -25,6 +25,8 @@ function reactions(issue, viewer) {
     isMine,
     supportedByMe,
     verifiedByMe,
+    // The reporter still has to say if it is fixed.
+    needsCheck: isMine && !open && !issue.rating,
     can: {
       support: viewer?.role === 'student' && open && !isMine && !supportedByMe,
       verify: viewer?.role === 'faculty' && open && !isMine && !verifiedByMe,
@@ -87,7 +89,6 @@ export function detailView(issue, viewer) {
   const manages = canManageDepartment(viewer, issue.department)
   const history = issue.history ?? []
   const open = issue.status !== 'resolved'
-  const awaitingAnswer = summary.isMine && !open && !issue.rating
   return {
     ...summary,
     beforePhotos: [...(issue.beforePhotos ?? [])],
@@ -113,10 +114,11 @@ export function detailView(issue, viewer) {
       resolve: manages && issue.status === 'in_progress',
       setCategory: manages && open,
       remark: manages,
-      hide: manages && open,
+      // Finished work stays on record for the HOD. The campus admin can still take down abuse.
+      hide: manages && (open || isCampusAdmin(viewer)),
       move: isCampusAdmin(viewer) && open,
-      confirm: awaitingAnswer,
-      reopen: awaitingAnswer,
+      confirm: summary.needsCheck,
+      reopen: summary.needsCheck,
     },
   }
 }

@@ -377,6 +377,20 @@ describe('lifecycle', () => {
 
     const done = await finished(cse.student, it_.place)
     expect((await as(it_.hod).post(`/issues/${done.id}/hide`).send({ kind: 'spam', reason: 'No' })).status).toBe(409)
+    expect((await as(it_.hod).get(`/issues/${done.id}`)).body.issue.can.hide).toBe(false)
+    // Abuse that slipped through can still be taken down by the campus admin.
+    expect((await as(admin).get(`/issues/${done.id}`)).body.issue.can.hide).toBe(true)
+    expect((await as(admin).post(`/issues/${done.id}/hide`).send({ kind: 'spam', reason: 'Abusive photo' })).status).toBe(200)
+    expect((await as(cse.student).get(`/issues/${done.id}`)).status).toBe(404)
+  })
+
+  it('returns the last page when someone asks for a page past the end', async () => {
+    for (let count = 0; count < 3; count += 1) await reported(cse.student, it_.place)
+    const list = (await as(it_.hod).get('/issues?status=open&limit=2&page=9')).body
+    expect(list).toMatchObject({ page: 2, pages: 2, total: 3 })
+    expect(list.items).toHaveLength(1)
+    const none = (await as(it_.hod).get('/issues?status=resolved&page=5')).body
+    expect(none).toMatchObject({ page: 1, pages: 1, total: 0, items: [] })
   })
 
   it('lets only the campus admin move an issue, and tells the new HOD', async () => {
@@ -468,6 +482,11 @@ describe('lists', () => {
     const mine = (await as(cse.student).get('/issues/mine')).body
     expect(mine.counts).toEqual({ total: 2, pending: 1, in_progress: 0, resolved: 1 })
     expect(mine.items).toHaveLength(2)
+    expect(mine.items.map((issue) => [issue.status, issue.needsCheck])).toEqual([['resolved', true], ['pending', false]])
+    const [fixed] = mine.items
+    expect((await as(outsider).get(`/issues/${fixed.id}`)).body.issue.needsCheck).toBe(false)
+    const rated = await as(cse.student).post(`/issues/${fixed.id}/confirm`).send({ stars: 5 })
+    expect(rated.body.issue).toMatchObject({ needsCheck: false, can: { confirm: false, reopen: false } })
 
     const similar = await as(outsider).get(`/issues/similar?location=${it_.place._id}&category=water`)
     expect(similar.body.items.map((issue) => issue.code)).toEqual([open.code])

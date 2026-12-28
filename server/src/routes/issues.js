@@ -26,17 +26,19 @@ import { SUMMARY_POPULATE, detailView, summaryView } from '../services/issueView
 const router = Router()
 
 async function pageOfIssues(filter, sort, query, viewer) {
-  const { page, limit, skip } = pagingFrom(query)
-  const [issues, total] = await Promise.all([
-    Issue.find(filter).sort(sort).skip(skip).limit(limit).select('-history').populate(SUMMARY_POPULATE).lean(),
-    Issue.countDocuments(filter),
-  ])
-  return {
-    items: issues.map((issue) => summaryView(issue, viewer)),
-    page,
-    pages: Math.max(1, Math.ceil(total / limit)),
-    total,
-  }
+  const { page: asked, limit } = pagingFrom(query)
+  const total = await Issue.countDocuments(filter)
+  const pages = Math.max(1, Math.ceil(total / limit))
+  // Finishing the last issue on the last page would otherwise leave the HOD looking at an empty one.
+  const page = Math.min(asked, pages)
+  const issues = await Issue.find(filter)
+    .sort(sort)
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .select('-history')
+    .populate(SUMMARY_POPULATE)
+    .lean()
+  return { items: issues.map((issue) => summaryView(issue, viewer)), page, pages, total }
 }
 
 router.get('/', requireActive, async (req, res) => {

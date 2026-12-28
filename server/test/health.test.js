@@ -1,8 +1,9 @@
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import jwt from 'jsonwebtoken'
+import mongoose from 'mongoose'
 import request from 'supertest'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { config } from '../src/config.js'
 import { makeDepartment, makeUser, sampleImage, startTestApp, stopTestApp } from './helpers.js'
 
@@ -23,6 +24,14 @@ it('answers the health check and unknown addresses in JSON', async () => {
   const missing = await request(app).get('/api/nope')
   expect(missing.status).toBe(404)
   expect(missing.body.error.message).toBeTruthy()
+})
+
+it('reports an unreachable database', async () => {
+  const state = vi.spyOn(mongoose.connection, 'readyState', 'get').mockReturnValue(0)
+  const response = await request(app).get('/api/health')
+  state.mockRestore()
+  expect(response.status).toBe(503)
+  expect(response.body.ok).toBe(false)
 })
 
 describe('broken requests are the sender’s fault, never a server error', () => {

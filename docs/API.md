@@ -10,7 +10,7 @@ Ids are strings called `id`. Dates are ISO strings. A missing value is `null`, n
 ```
 
 **Status codes:** 400 invalid input, 401 not logged in, 403 not allowed, 404 not found, 409 conflicts with the current state, 429 too many tries.
-**Paged lists** return `{ items, page, pages, total }` and accept `page` (from 1) and `limit` (default 20, max 100).
+**Paged lists** return `{ items, page, pages, total }` and accept `page` (from 1) and `limit` (default 20, max 100). A page past the end returns the last page, so use the `page` in the answer.
 
 ## Shared shapes
 
@@ -60,7 +60,7 @@ History actions: `reported supported verified category_changed remark started re
 
 | Route | Returns |
 | --- | --- |
-| `GET /health` | `{ ok, name, time }` |
+| `GET /health` | `{ ok, name, time }`. 503 with `ok: false` while the database is unreachable |
 | `GET /public/options` | `{ departments: Department[] (no common areas), securityPhone: string\|null, twoFactor: boolean }` |
 | `GET /public/map` | `{ blocks: [{ department: Department, block, open, priority, high }], totals: { open, resolved } }` counts only. `open` is pending + in progress, `priority` is their summed priority, `high` is true if any is high severity or overdue. Every active block is listed, even with 0 open |
 
@@ -132,7 +132,7 @@ Students and faculty can read every issue on campus. An HOD can read and change 
 | `POST /:id/resolve` **multipart** (HOD, campus admin) | `remark`, file `photo` | `{ issue }` in_progress to resolved |
 | `PATCH /:id` (HOD, campus admin) | `{ category }` | `{ issue }` |
 | `POST /:id/remarks` (HOD, campus admin) | `{ note }` | `{ issue }` |
-| `POST /:id/hide` (HOD, campus admin) | `{ kind: "duplicate"\|"spam", reason }` | `{ ok: true }` |
+| `POST /:id/hide` (HOD, campus admin) | `{ kind: "duplicate"\|"spam", reason }` | `{ ok: true }`. Once resolved, only the campus admin can |
 | `POST /:id/move` (campus admin) | `{ location (id), note? }` | `{ issue }`. The location decides the new department |
 | `POST /:id/confirm` (reporter) | `{ stars: 1-5, comment? }` | `{ issue }` |
 | `POST /:id/reopen` **multipart** (reporter) | `reason`, file `photo?` | `{ issue }` resolved to in_progress |

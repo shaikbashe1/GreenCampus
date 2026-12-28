@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CampusMap } from '../../components/CampusMap.jsx'
+import { CampusExplorer } from '../../components/campus/CampusExplorer.jsx'
 import { ButtonLink, ErrorState, Skeleton } from '../../components/ui/index.js'
 import { api } from '../../lib/api.js'
 import { CATEGORIES, SDG_NAMES } from '../../lib/constants.js'
@@ -35,7 +35,7 @@ function Total({ label, value }) {
 
 export default function Landing() {
   useTitle()
-  const { data, isPending, error, refetch } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['map'],
     queryFn: () => api('/public/map'),
     refetchInterval: 60_000,
@@ -43,7 +43,7 @@ export default function Landing() {
 
   return (
     <div className="flex flex-col gap-14 md:gap-20">
-      <section className="grid items-start gap-8 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-12">
+      <section className="grid items-start gap-8 lg:grid-cols-[24rem_minmax(0,1fr)] lg:gap-12">
         <div className="flex flex-col gap-6 lg:pt-4">
           <div className="flex flex-col gap-3">
             <h1 className="text-2xl">See what needs fixing on campus, and help get it fixed</h1>
@@ -66,14 +66,16 @@ export default function Landing() {
           )}
         </div>
 
-        <div className="min-w-0">
-          <h2 className="mb-3 text-lg">Open issues by block</h2>
-          {error ? (
-            <ErrorState title="The campus map did not load" error={error} onRetry={refetch} />
-          ) : (
-            <CampusMap blocks={data?.blocks ?? []} loading={isPending} />
-          )}
-        </div>
+        <img
+          src="/campus/admin-block.webp"
+          alt="The LBRCE main building with its dome and front lawn"
+          className="aspect-3/2 w-full rounded-3xl border border-line object-cover"
+        />
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl">Explore the campus</h2>
+        {error ? <ErrorState title="The campus map did not load" error={error} onRetry={refetch} /> : <CampusExplorer />}
       </section>
 
       <section aria-labelledby="how">

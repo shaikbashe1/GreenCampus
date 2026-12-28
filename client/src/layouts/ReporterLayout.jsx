@@ -36,20 +36,21 @@ export default function ReporterLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <SkipLink />
-      <header className="on-canopy sticky top-0 z-30 bg-canopy text-on-canopy">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface text-brand">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2">
           <Link to="/home" className="inline-flex min-h-11 items-center rounded-lg" aria-label="GreenCampus home">
             <Logo />
           </Link>
-          <nav aria-label="Main" className="hidden flex-1 items-center gap-1 lg:flex">
-            {DESKTOP.map(({ to, label }) => (
+          <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-1 lg:flex">
+            {DESKTOP.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `inline-flex min-h-11 items-center rounded-lg px-3 font-semibold ${isActive ? 'bg-canopy-raised' : 'text-on-canopy-muted hover:text-on-canopy'}`
+                  `inline-flex min-h-14 items-center gap-1.5 border-b-3 px-2.5 font-semibold ${isActive ? 'border-leaf text-brand' : 'border-transparent text-muted hover:text-brand'}`
                 }
               >
+                <Icon size={18} aria-hidden="true" />
                 {label}
               </NavLink>
             ))}
@@ -57,7 +58,7 @@ export default function ReporterLayout() {
           <div className="ml-auto flex items-center gap-1">
             <Link
               to="/report"
-              className="mr-2 hidden min-h-11 items-center gap-2 rounded-lg bg-on-canopy px-4 font-semibold text-canopy lg:inline-flex dark:bg-brand"
+              className="hidden"
             >
               <Plus size={20} aria-hidden="true" />
               Report a problem

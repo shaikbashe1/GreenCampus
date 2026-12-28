@@ -4,7 +4,7 @@ import { Logo } from '../components/Logo.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { PageArea, SkipLink } from './shared.jsx'
 
-const LINK = 'inline-flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-canopy-raised'
+const LINK = 'inline-flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-leaf-tint'
 
 export default function PublicLayout() {
   const { user } = useAuth()
@@ -12,7 +12,7 @@ export default function PublicLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <SkipLink />
-      <header className="on-canopy bg-canopy text-on-canopy">
+      <header className="border-b border-line bg-surface text-brand">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2">
           <Link to="/" className="inline-flex min-h-11 items-center rounded-lg" aria-label="GreenCampus home">
             <Logo />

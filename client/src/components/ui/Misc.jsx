@@ -19,7 +19,7 @@ export function PageHeader({ title, children, actions }) {
 
 // A plain white surface with a hairline border. Use it to group, not to decorate.
 export const Panel = ({ as: Tag = 'section', className = '', children, ...props }) => (
-  <Tag className={`rounded-xl border border-line bg-surface ${className}`} {...props}>
+  <Tag className={`rounded-2xl border border-line bg-surface shadow-[0_4px_20px_-12px_rgb(19_67_43/0.18)] ${className}`} {...props}>
     {children}
   </Tag>
 )

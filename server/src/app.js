@@ -36,7 +36,7 @@ export function createApp() {
           'img-src': ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com'],
           'connect-src': ["'self'", 'ws:', 'wss:', GOOGLE_SIGN_IN],
           'script-src': ["'self'", `${GOOGLE_SIGN_IN}client`],
-          'frame-src': ["'self'", GOOGLE_SIGN_IN],
+          'frame-src': ["'self'", GOOGLE_SIGN_IN, 'https://www.google.com'],
           'style-src': ["'self'", "'unsafe-inline'", `${GOOGLE_SIGN_IN}style`],
           'font-src': ["'self'", 'data:'],
           // A phone demo uses plain http over the laptop's address.

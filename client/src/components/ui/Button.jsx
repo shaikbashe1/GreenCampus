@@ -2,7 +2,7 @@ import { LoaderCircle } from 'lucide-react'
 import { Link } from 'react-router'
 
 const BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-base font-semibold transition-colors duration-150 disabled:opacity-60 aria-disabled:opacity-60'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-base font-semibold transition-colors duration-150 disabled:opacity-60 aria-disabled:opacity-60'
 const VARIANTS = {
   primary: 'bg-leaf text-on-leaf hover:bg-leaf-strong',
   secondary: 'border border-line-strong bg-surface text-ink hover:bg-sunken',

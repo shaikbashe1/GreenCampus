@@ -32,7 +32,7 @@ export function NotificationBell() {
         <IconButton
           icon={Bell}
           label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-          className="hover:bg-canopy-raised"
+          className="hover:bg-leaf-tint"
           {...props}
         />
       )}
@@ -106,7 +106,7 @@ export function BellWithCount() {
       {unread ? (
         <span
           aria-hidden="true"
-          className="tabular pointer-events-none absolute top-0.5 right-0 min-w-5 rounded-full bg-surface px-1 text-center text-sm leading-5 font-bold text-brand"
+          className="tabular pointer-events-none absolute top-0.5 right-0 min-w-5 rounded-full bg-urgent px-1 text-center text-sm leading-5 font-bold text-surface"
         >
           {unread > 99 ? '99+' : unread}
         </span>

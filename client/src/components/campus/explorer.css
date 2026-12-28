@@ -1,0 +1,12 @@
+/* What the walk view expects around it. */
+.explorer .campus.walking { position: relative; overflow: hidden; border-radius: 20px; border: 1px solid var(--line); }
+.explorer .walk button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.explorer .walk button.groundArrow { display: grid; position: absolute; }
+.explorer .walkActions .primary { min-height: 44px; border-radius: 10px; background: var(--leaf); color: var(--on-leaf); }
+.explorer .walkActions .secondary { min-height: 44px; border-radius: 10px; border: 1px solid var(--line-strong); color: var(--brand); }
+.explorer .walk .mapTool { width: 44px; height: 44px; border-radius: 12px; background: #fff; box-shadow: 0 2px 10px #0003; }
+.explorer .walk button.mapTool { position: absolute; }
+.explorer .jump { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.explorer .jump select { min-height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 12px; background: var(--surface); color: var(--ink); }
+.explorer .routeMap { margin-top: 0; }
+.explorer .signs { list-style: none; padding: 0; }

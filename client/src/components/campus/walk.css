@@ -1,0 +1,59 @@
+/* Signboard blue is sampled from the painted boards on the LBRCE blocks. */
+.campus.walking {
+  --board: #1f3f7d;
+  aspect-ratio: auto;
+  height: clamp(500px, calc(100vh - 236px), 760px);
+  background: var(--surface);
+  color: var(--ink);
+}
+.dark .campus.walking { color-scheme: dark; }
+.walk { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); background: var(--surface); }
+.walkView { position: relative; overflow: hidden; background: #26352d; touch-action: none; cursor: grab; user-select: none; outline-offset: -4px; }
+.walkView:active { cursor: grabbing; }
+.view3d, .flatView, .streetView { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border: 0; }
+.view3d { touch-action: none; }
+.flatView { object-fit: cover; }
+.arrows.onGoogle { bottom: 60px; }
+.arrows { position: absolute; inset: auto 0 14px; height: 230px; pointer-events: none; }
+.groundArrow { position: absolute; translate: -50% 0; scale: var(--size, 1); display: grid; justify-items: center; gap: 2px; pointer-events: auto; padding: 4px 8px; }
+.chevron { display: block; perspective: 260px; }
+.chevron svg { display: block; width: 104px; height: 74px; transform: rotateX(48deg) rotateZ(var(--spin, 0deg)); filter: drop-shadow(0 5px 2px #0008); transition: transform 0.18s; }
+.chevron path { fill: #fff; fill-opacity: 0.94; stroke: #1f3f7d; stroke-width: 3; stroke-linejoin: round; }
+.groundArrow:hover .chevron path, .groundArrow:focus-visible .chevron path { fill: #ffd34d; fill-opacity: 1; }
+.groundArrow:hover .chevron svg { transform: rotateX(48deg) rotateZ(var(--spin, 0deg)) translateY(-7px); }
+.arrowLabel { background: #1f3f7d; color: #fff; border-radius: 4px; box-shadow: inset 0 0 0 2px #1f3f7d, inset 0 0 0 3px #ffffffb0, 0 2px 6px #0005; padding: 6px 12px; font-size: 14px; font-weight: 650; line-height: 1.15; white-space: nowrap; }
+.walkHint { position: absolute; top: 16px; left: 16px; display: flex; gap: 8px; align-items: center; background: #14231bd9; color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 14px; pointer-events: none; }
+.walkFull { position: absolute; right: 16px; top: 16px; color: #193528; }
+.walkPanel { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.routeMap { margin-top: 68px; flex: none; }
+.routeMap svg { display: block; width: 100%; height: auto; stroke-width: 0; }
+.routeMap line { stroke: #fff; stroke-width: 5; stroke-linecap: round; opacity: 0.9; }
+.routeMap circle { fill: #fff; stroke: #1f3f7d; stroke-width: 3; cursor: pointer; }
+.routeMap circle:hover { fill: #ffd34d; }
+.youAreHere { pointer-events: none; }
+.youAreHere path { fill: #ffd34d; fill-opacity: 0.8; }
+.youAreHere circle { fill: #1f3f7d; stroke: #fff; stroke-width: 4; }
+.walkInfo { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 18px 20px 20px; }
+.walkInfo p { margin-top: 8px; font-size: 15px; }
+.signs { display: grid; gap: 5px; margin-top: 10px; }
+.signs li { background: var(--board); color: #fff; border-radius: 3px; box-shadow: inset 0 0 0 3px var(--board), inset 0 0 0 4px #ffffffb8; padding: 8px 14px; font-size: 14px; font-weight: 680; line-height: 1.2; text-align: center; }
+.approx { display: flex; align-items: center; gap: 6px; }
+.approx svg { width: 16px; height: 16px; }
+.walkActions { display: flex; gap: 10px; }
+.walkActions button { flex: 1; padding: 8px 10px; font-size: 14px; white-space: nowrap; }
+.walk:fullscreen { grid-template-columns: minmax(0, 1fr) 340px; }
+.walk:fullscreen .routeMap { margin-top: 0; }
+@media (max-width: 820px) {
+  .campus.walking { height: auto; container-type: inline-size; }
+  .walk { position: static; display: block; }
+  .walkView { height: min(58vh, 560px);  }
+  .routeMap { margin-top: 0; }
+  .walkHint { top: 66px; left: 12px; }
+  .walkFull { top: 66px; right: 12px; }
+  .campus.walking .mapSwitcher { left: 12px; right: 12px; }
+  .campus.walking .mapModes { flex: 1; }
+  .campus.walking .mapModes button { flex: 1; }
+  .chevron svg { width: 80px; height: 57px; }
+  .arrowLabel { font-size: 13px; padding: 6px 9px; }
+  .walk:fullscreen .walkView { height: 100vh; }
+}

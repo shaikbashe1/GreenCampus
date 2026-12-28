@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChartColumn, ListChecks, Plus, Sprout } from 'lucide-react'
-import { CampusMap } from '../../components/CampusMap.jsx'
+import { ChartColumn, ListChecks, MapPin, Plus, Sprout } from 'lucide-react'
+import { CampusExplorer } from '../../components/campus/CampusExplorer.jsx'
 import { IssueCard, IssueListSkeleton } from '../../components/issues/IssueCard.jsx'
 import { ReactionButton } from '../../components/issues/ReactionButton.jsx'
 import { ButtonLink, EmptyState, ErrorState } from '../../components/ui/index.js'
-import { api, toQuery } from '../../lib/api.js'
+import { api } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
 import { useTitle } from '../../lib/useTitle.js'
 
@@ -14,15 +14,21 @@ export default function Home() {
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="sr-only">Home</h1>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl">Welcome back, {user.name.split(' ')[0]}!</h1>
+          <p className="flex items-center gap-1.5 text-muted">
+            <MapPin size={16} aria-hidden="true" />
+            LBRCE · Mylavaram, Andhra Pradesh
+          </p>
+        </div>
+        <ButtonLink to="/report" icon={Plus} className="min-h-12 max-sm:w-full">
+          Report an issue
+        </ButtonLink>
+      </header>
       <FixesToCheck />
-      <ButtonLink to="/report" icon={Plus} className="min-h-14 text-lg lg:hidden">
-        Report a problem
-      </ButtonLink>
-      <div className="grid gap-10 lg:grid-cols-2">
-        <MapSection />
-        <DepartmentIssues user={user} />
-      </div>
+      <CampusExplorer signedIn />
+      <DepartmentIssues user={user} />
     </div>
   )
 }
@@ -45,25 +51,6 @@ function FixesToCheck() {
           </li>
         ))}
       </ul>
-    </section>
-  )
-}
-
-function MapSection() {
-  const { data, error, isPending, refetch } = useQuery({ queryKey: ['map'], queryFn: () => api('/public/map') })
-  return (
-    <section className="min-w-0">
-      <h2 className="text-xl">Campus map</h2>
-      <p className="mb-4 text-muted">Open issues in each block. Choose a block to see them.</p>
-      {error ? (
-        <ErrorState error={error} onRetry={refetch} title="The map did not load" />
-      ) : (
-        <CampusMap
-          blocks={data?.blocks ?? []}
-          loading={isPending}
-          hrefFor={(block) => `/issues${toQuery({ block: block.block, status: 'open' })}`}
-        />
-      )}
     </section>
   )
 }

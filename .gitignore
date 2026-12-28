@@ -7,6 +7,7 @@ dist/
 uploads/
 # Working passwords for this computer only
 DEMO-LOGINS.md
+VERCEL-SETTINGS.md
 coverage/
 screenshots/
 *.log

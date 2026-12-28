@@ -1,0 +1,27 @@
+/* Labels are paper, so they stay black on white in dark mode too. */
+.qr-label {
+  background: white;
+  color: black;
+  border: 1px solid silver;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  /* Eight labels fill one A4 sheet. Starting a new sheet after each set means no label is ever cut. */
+  .qr-sheet {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 66mm;
+    gap: 3mm;
+    break-after: page;
+  }
+  .qr-sheet:last-child {
+    break-after: auto;
+  }
+  .qr-label {
+    break-inside: avoid;
+  }
+}

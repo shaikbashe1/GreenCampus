@@ -91,6 +91,8 @@ export function createApp() {
         },
       }),
     )
+    // A script from an older version is really gone. Answering with the page instead would only confuse the browser.
+    app.use('/assets', (req, res) => res.status(404).end())
     app.get('/{*path}', (req, res) => res.sendFile(path.join(config.clientDist, 'index.html')))
   }
 

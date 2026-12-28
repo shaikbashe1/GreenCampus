@@ -113,7 +113,7 @@ export const config = {
   idCardCheck: env('ID_CARD_CHECK', isTest ? 'off' : 'on').toLowerCase() !== 'off',
   gemini: {
     apiKey: env('GEMINI_API_KEY'),
-    model: env('GEMINI_MODEL', 'gemini-2.5-flash'),
+    model: env('GEMINI_MODEL', 'gemini-flash-latest'),
   },
 
   securityPhone: env('SECURITY_PHONE'),

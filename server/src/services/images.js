@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
 import { config } from '../config.js'
@@ -10,18 +10,27 @@ import { IdDocument } from '../models/index.js'
 sharp.concurrency(1)
 sharp.cache(false)
 
+const MAX_PIXELS = 60_000_000
+// Real photos only. The label sent with a file proves nothing, and SVG is a document that can point elsewhere.
+const PHOTO_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'heif', 'avif'])
+
+const refuse = (message, field) => badRequest(message, field ? { [field]: message } : undefined)
+
 // Decodes and re-encodes the upload. This proves it is a real image and drops all metadata, GPS included.
 async function toJpeg(buffer, { size, field }) {
   try {
-    return await sharp(buffer, { limitInputPixels: 60_000_000 })
+    const { format, width, height } = await sharp(buffer, { limitInputPixels: false }).metadata()
+    if (!PHOTO_FORMATS.has(format)) throw new Error('not a photo')
+    if (width * height > MAX_PIXELS) throw refuse('That photo has too many pixels. Choose a smaller one.', field)
+    return await sharp(buffer, { limitInputPixels: MAX_PIXELS })
       .rotate()
       .resize(size, size, { fit: 'inside', withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
       .jpeg({ quality: 80, mozjpeg: true })
       .toBuffer()
-  } catch {
-    const message = 'We could not read that photo. Use a JPG or PNG image.'
-    throw badRequest(message, field ? { [field]: message } : undefined)
+  } catch (error) {
+    if (error instanceof HttpError) throw error
+    throw refuse('We could not read that photo. Use a JPG or PNG image.', field)
   }
 }
 
@@ -54,9 +63,7 @@ async function uploadToCloudinary(jpeg) {
   return (await response.json()).secure_url
 }
 
-// Saves an issue photo or profile photo and returns the address to show it from.
-export async function savePhoto(buffer, { size = 1600, field } = {}) {
-  const jpeg = await toJpeg(buffer, { size, field })
+async function store(jpeg) {
   if (usesCloudinary()) return uploadToCloudinary(jpeg)
   await mkdir(config.uploadDir, { recursive: true })
   const name = `${randomUUID()}.jpg`
@@ -64,11 +71,31 @@ export async function savePhoto(buffer, { size = 1600, field } = {}) {
   return `/uploads/${name}`
 }
 
-export const savePhotos = async (files, options) => {
+// Saves an issue photo or profile photo and returns the address to show it from.
+export const savePhoto = async (buffer, { size = 1600, field } = {}) => store(await toJpeg(buffer, { size, field }))
+
+// Checks every photo before saving the first, so one bad file leaves nothing behind.
+export async function savePhotos(files, { size = 1600, field } = {}) {
+  const jpegs = []
+  for (const file of files) jpegs.push(await toJpeg(file.buffer, { size, field }))
   const urls = []
-  for (const file of files) urls.push(await savePhoto(file.buffer, options))
+  try {
+    for (const jpeg of jpegs) urls.push(await store(jpeg))
+  } catch (error) {
+    await removePhotos(urls)
+    throw error
+  }
   return urls
 }
+
+// Clears photos whose issue or account was refused after they were saved. Only local files: never fails.
+export const removePhotos = (urls) =>
+  Promise.allSettled(
+    [urls]
+      .flat()
+      .filter((url) => url?.startsWith('/uploads/'))
+      .map((url) => rm(path.join(config.uploadDir, path.basename(url)), { force: true })),
+  )
 
 // ID cards go to their own private collection and nowhere else. Check the image before creating the account.
 export const prepareIdCard = (buffer) => toJpeg(buffer, { size: 1400, field: 'idCard' })

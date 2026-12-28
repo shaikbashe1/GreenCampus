@@ -46,7 +46,8 @@ IssueDetail = IssueSummary + {
   resolutionHours,     // reported to resolved, 1 decimal, or null
   rating: { stars, comment, at } | null,
   reporter: { id, name, role, department, rollNo, regNo, mobile } | null,
-                       // null unless the viewer is the reporter, the issue's HOD or the campus admin
+                       // null unless the viewer is the reporter, the issue's HOD or the campus admin.
+                       // rollNo, regNo and mobile are null for an HOD when the reporter is from another department
   history: [{ id, action, note, photo, at, who }],
                        // who: "You", a staff name, or "A student" / "A faculty member" / "The reporter" / "GreenCampus"
   can: { support, verify, start, resolve, setCategory, remark, hide, move, confirm, reopen }
@@ -108,6 +109,7 @@ History actions: `reported supported verified category_changed remark started re
 | `DELETE /locations/:id` | | `{ removed: "deleted"\|"switched_off" }` (switched off when it has issues) |
 | `GET /users?q=&role=&department=&status=&page=` | | Paged `[Account + { passwordSet }]` |
 | `POST /users/:id/deactivate` / `reactivate` / `password-link` | | `{ user }`. `password-link` emails a new 24-hour link |
+| `DELETE /users/:id` | | `{ ok }`. Only a student or faculty account that was never approved, which frees its roll number, mobile and email. 409 for anyone else |
 | `GET /audit?q=&page=` | | Paged `[{ id, actorName, action, target, note, createdAt }]` |
 | `GET /outbox?state=&page=` | | Paged `[{ id, to, subject, state, error, attempts, sensitive, createdAt, sentAt }]` plus `smtpReady`. state: `queued sent failed not_sent` |
 | `GET /outbox/:id` | | `{ email }` = the above + `html` with photos pointing at real addresses |
@@ -168,6 +170,8 @@ Students and faculty can read every issue on campus. An HOD can read and change 
 `GET /insights` (HOD, campus admin) returns `{ items: [{ id, tone: "urgent"|"advice"|"good", category, title, detail, action, link }] }`. `link` is a path in the website such as `/manage/queue?location=<id>&category=water`.
 
 ## Notifications: `/notifications`
+
+Open to everyone with a login, including people who are waiting or rejected, because that is how they learn the result.
 
 | Route | Returns |
 | --- | --- |

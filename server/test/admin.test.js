@@ -243,6 +243,24 @@ describe('users', () => {
     expect(String((await Department.findById(department._id)).hod)).toBe(String(hod._id))
   })
 
+  it('deletes a sign-up that was never approved, so its roll number can be used again', async () => {
+    const fake = await makeUser('student', department, { accountStatus: 'rejected', approvedAt: null, rollNo: 'TAKEN01' })
+    await IdDocument.create({ user: fake._id, image })
+    const approved = await makeUser('student', department, { approvedAt: new Date() })
+    await agent.post(`/api/admin/users/${approved._id}/deactivate`)
+    const hod = await makeUser('hod', department)
+
+    for (const person of [approved, hod, admin]) {
+      expect((await agent.delete(`/api/admin/users/${person._id}`)).status).toBe(409)
+    }
+    expect((await agent.delete(`/api/admin/users/${fake._id}`)).body).toEqual({ ok: true })
+    expect(await User.exists({ _id: fake._id })).toBeNull()
+    expect(await IdDocument.exists({ user: fake._id })).toBeNull()
+    await makeUser('student', department, { rollNo: 'TAKEN01' })
+    expect((await agent.delete(`/api/admin/users/${fake._id}`)).status).toBe(404)
+    expect((await agent.get('/api/admin/audit?q=Deleted account')).body.items[0].target).toContain(fake.name)
+  })
+
   it('protects the one campus admin', async () => {
     expect((await agent.post(`/api/admin/users/${admin._id}/deactivate`)).status).toBe(409)
     expect((await agent.post(`/api/admin/users/${admin._id}/password-link`)).status).toBe(409)
@@ -298,6 +316,22 @@ describe('audit log and outbox', () => {
     } finally {
       setTransport(null)
       config.smtp.redirectTo = ''
+    }
+  })
+
+  it('sends an email once when Retry is clicked several times', async () => {
+    await queueEmail({ to: 'person@college.ac.in', subject: 'Clicked twice', html: '<p>Hello</p>' })
+    const entry = await EmailOutbox.findOne({ subject: 'Clicked twice' })
+    let sent = 0
+    setTransport({ sendMail: async () => (sent += 1) })
+    try {
+      const answers = await Promise.all([1, 2, 3].map(() => agent.post(`/api/admin/outbox/${entry._id}/retry`)))
+      await flushEmails()
+      expect(answers.filter(({ status }) => status === 200)).toHaveLength(1)
+      expect(answers.filter(({ status }) => status === 409)).toHaveLength(2)
+      expect(sent).toBe(1)
+    } finally {
+      setTransport(null)
     }
   })
 

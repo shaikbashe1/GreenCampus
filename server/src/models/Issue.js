@@ -72,11 +72,17 @@ const issueSchema = new Schema(
   { timestamps: true },
 )
 
-issueSchema.index({ department: 1, status: 1, priority: -1, createdAt: 1 })
+// The queue, for the campus and for one department. Lists always end their sort with _id, so the indexes do too:
+// without it MongoDB would load every match and sort it in memory.
+issueSchema.index({ hidden: 1, status: 1, priority: -1, createdAt: 1, _id: 1 })
+issueSchema.index({ department: 1, hidden: 1, status: 1, priority: -1, createdAt: 1, _id: 1 })
+// Newest or oldest first.
+issueSchema.index({ hidden: 1, createdAt: -1, _id: -1 })
 issueSchema.index({ location: 1, category: 1, status: 1 })
-issueSchema.index({ reporter: 1, createdAt: -1 })
+issueSchema.index({ reporter: 1, createdAt: -1, _id: -1 })
+// The overdue check and recent repairs. Old finished work is never read for either.
 issueSchema.index({ status: 1, dueAt: 1, escalatedAt: 1 })
-issueSchema.index({ createdAt: -1 })
+issueSchema.index({ status: 1, resolvedAt: 1 })
 
 export const Issue = mongoose.model('Issue', issueSchema)
 

@@ -85,20 +85,17 @@ export async function queueEmail({ to, subject, html, outboxHtml, attachments = 
   }
 }
 
-// Used by the campus admin's outbox page. Resolves once the email is queued again, or explains why not.
+// Used by the campus admin's outbox page. Only one click can claim an email, so it never goes out twice.
+// Returns the updated entry, or null when another click got there first.
 export async function retryEmail(entry) {
   const reason = reasonNotToSend(entry.to)
-  if (reason) {
-    entry.state = 'not_sent'
-    entry.error = reason
-    await entry.save()
-    return entry
-  }
-  entry.state = 'queued'
-  entry.error = undefined
-  await entry.save()
-  deliverInBackground(entry, entry.html)
-  return entry
+  const claimed = await EmailOutbox.findOneAndUpdate(
+    { _id: entry._id, state: entry.state, updatedAt: entry.updatedAt },
+    reason ? { $set: { state: 'not_sent', error: reason } } : { $set: { state: 'queued' }, $unset: { error: 1 } },
+    { returnDocument: 'after' },
+  )
+  if (claimed && !reason) deliverInBackground(claimed, claimed.html)
+  return claimed
 }
 
 // Lets tests and shutdown wait for emails that are still being sent.

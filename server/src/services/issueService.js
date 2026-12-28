@@ -6,7 +6,7 @@ import { objectId, optionalText, parse, text, z } from '../lib/validate.js'
 import { Issue, Location, User, computePriority, nextIssueCode, recomputePriorityStage } from '../models/index.js'
 import { isCampusAdmin, sameId } from './access.js'
 import { audit } from './audit.js'
-import { savePhoto, savePhotos } from './images.js'
+import { removePhotos, savePhoto, savePhotos } from './images.js'
 import {
   emailMovedIssue,
   emailNewIssue,
@@ -70,6 +70,12 @@ async function change(issue, user, expected, update, { explain, ...options } = {
   }
   emitChanged('issues')
   return changed
+}
+
+// A second click loses the race after its photo was saved, so that photo is cleared before the 409 goes out.
+const dropPhoto = (photo) => async (error) => {
+  await removePhotos(photo)
+  throw error
 }
 
 // The HOD of the department, or the campus admin for common areas and departments without an HOD.
@@ -253,7 +259,7 @@ export async function resolveIssue(ref, user, body, files) {
       $push: { afterPhotos: photo, history: entry(user, 'resolved', { note: data.remark, photo }) },
     },
     { explain },
-  )
+  ).catch(dropPhoto(photo))
   await tell(async () => {
     await notify([resolved.reporter, ...resolved.supporters], {
       issue: resolved,
@@ -449,7 +455,7 @@ export async function reopenIssue(ref, user, body, files) {
       $push: { history: entry(user, 'reopened', { note: reason, ...(photo ? { photo } : {}) }) },
     },
     { explain: alreadyAnswered },
-  )
+  ).catch(dropPhoto(photo))
   await tell(async () => {
     const manager = await managerOf(reopened.department)
     await notify(manager.user, {

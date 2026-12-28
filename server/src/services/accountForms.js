@@ -109,6 +109,8 @@ export async function paged(model, filter, { page: asked, limit, sort, populate,
 
 // Matches the typed text anywhere, treating it as plain text and never as a pattern.
 export const searchIn = (keys, q) => {
+  // MongoDB refuses a pattern that holds a null byte, so control characters are dropped.
+  q = q?.replace(/\p{Cc}/gu, ' ').trim()
   if (!q) return {}
   const pattern = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
   return { $or: keys.map((key) => ({ [key]: pattern })) }

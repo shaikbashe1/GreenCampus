@@ -14,7 +14,7 @@ const notificationSchema = new Schema(
   { timestamps: { createdAt: true, updatedAt: false } },
 )
 
-notificationSchema.index({ user: 1, createdAt: -1 })
+notificationSchema.index({ user: 1, createdAt: -1, _id: -1 })
 notificationSchema.index({ user: 1, readAt: 1 })
 
 export const Notification = mongoose.model('Notification', notificationSchema)

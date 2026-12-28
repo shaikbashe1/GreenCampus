@@ -49,7 +49,7 @@ export function createApp() {
     res.status(ok ? 200 : 503).json({ ok, name: 'GreenCampus', time: new Date().toISOString() })
   })
 
-  app.use('/api', apiLimiter, loadUser)
+  app.use('/api', loadUser, apiLimiter)
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store')
     next()

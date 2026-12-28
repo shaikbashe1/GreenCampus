@@ -26,8 +26,8 @@ import {
   readChallenge,
   usablePasswordToken,
 } from '../services/accountSecrets.js'
-import { prepareIdCard, savePhoto, storeIdCard } from '../services/images.js'
-import { emitChanged } from '../services/realtime.js'
+import { prepareIdCard, removePhotos, savePhoto, storeIdCard } from '../services/images.js'
+import { disconnectUser, emitChanged } from '../services/realtime.js'
 import { endSession, startSession } from '../services/session.js'
 import { accountView, departmentView } from '../services/userView.js'
 
@@ -55,18 +55,21 @@ const signUp = (role) => async (req, res) => {
   const idJpeg = await prepareIdCard(idCard.buffer)
   const photoUrl = role === 'faculty' ? await savePhoto(photo.buffer, PROFILE_PHOTO) : undefined
   const { password: plain, ...details } = form
-  const user = await User.create({
-    ...details,
-    role,
-    department: department._id,
-    photo: photoUrl,
-    passwordHash: await hashPassword(plain),
-    accountStatus: 'pending_approval',
-  })
+  let user
   try {
+    user = await User.create({
+      ...details,
+      role,
+      department: department._id,
+      photo: photoUrl,
+      passwordHash: await hashPassword(plain),
+      accountStatus: 'pending_approval',
+    })
     await storeIdCard(user._id, idJpeg)
   } catch (error) {
-    await User.deleteOne({ _id: user._id })
+    // Includes two sign-ups sent at once: the one the database refuses leaves nothing behind.
+    if (user) await User.deleteOne({ _id: user._id })
+    await removePhotos(photoUrl)
     throw error
   }
 
@@ -117,7 +120,12 @@ router.put('/application', requireAuth, uploadFields({ photo: 1, idCard: 1 }), a
     },
     { returnDocument: 'after' },
   ).populate('department')
-  if (!user) throw conflict('Your corrected details were already sent.')
+  if (!user) {
+    await removePhotos(photoUrl)
+    // If the account was approved in the meantime, the card saved a moment ago must not stay.
+    if (await User.exists({ _id: me._id, accountStatus: 'active' })) await IdDocument.deleteOne({ user: me._id })
+    throw conflict('Your corrected details were already sent.')
+  }
 
   await tell(await reviewersFor(department._id), {
     text: `${describePerson(user)} corrected their details and is waiting for approval.`,
@@ -224,6 +232,7 @@ router.post('/change-password', tokenLimiter, requireAuth, async (req, res) => {
     { returnDocument: 'after' },
   ).populate('department')
   if (!user) throw conflict('Your password was just changed somewhere else. Log in again.')
+  disconnectUser(user._id)
   startSession(res, user)
   res.json({ user: accountView(user) })
 })
@@ -248,6 +257,7 @@ router.post('/set-password', tokenLimiter, async (req, res) => {
     { returnDocument: 'after' },
   ).populate('department')
   if (!user) throw notFound(DEAD_LINK)
+  disconnectUser(user._id)
   emitChanged('people')
   startSession(res, user)
   res.json({ user: accountView(user) })

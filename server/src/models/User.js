@@ -62,5 +62,6 @@ userSchema.index(
   },
 )
 userSchema.index({ accountStatus: 1, department: 1, role: 1 })
+userSchema.index({ name: 1, _id: 1 })
 
 export const User = mongoose.model('User', userSchema)

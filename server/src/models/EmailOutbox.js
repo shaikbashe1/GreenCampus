@@ -25,6 +25,7 @@ const emailOutboxSchema = new Schema(
   { timestamps: true },
 )
 
-emailOutboxSchema.index({ createdAt: -1 })
+emailOutboxSchema.index({ createdAt: -1, _id: -1 })
+emailOutboxSchema.index({ state: 1, createdAt: -1, _id: -1 })
 
 export const EmailOutbox = mongoose.model('EmailOutbox', emailOutboxSchema, 'emailOutbox')

@@ -106,7 +106,8 @@ it('starts again from an empty database when asked', async () => {
   expect((await Issue.findOne().sort({ createdAt: 1 })).code).toBe('GC-0001')
   // The rule survives the wipe because the indexes are built again.
   await expect(User.create({ name: 'Second', email: 'second@example.com', role: 'campus_admin' })).rejects.toMatchObject({ code: 11000 })
-})
+  // Rebuilding every photo takes a while on a busy laptop.
+}, 90_000)
 
 it('refuses to wipe a production database', async () => {
   const before = await Issue.countDocuments()

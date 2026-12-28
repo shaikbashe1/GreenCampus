@@ -5,6 +5,7 @@ const WORDS = {
   'Deactivated account': 'deactivated the account of',
   'Reactivated account': 'reactivated the account of',
   'Sent password link': 'sent a password link to',
+  'Deleted account': 'deleted the account of',
   'Assigned HOD': 'assigned an HOD:',
   'Replaced HOD': 'replaced the HOD with',
   'Removed HOD': 'removed the HOD',

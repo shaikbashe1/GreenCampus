@@ -1,7 +1,7 @@
 import { config } from '../config.js'
 import { CATEGORY_LABELS, SEVERITY_LABELS, STATUS_LABELS } from '../lib/constants.js'
 import { Issue } from '../models/index.js'
-import { resolutionHours } from './issueView.js'
+import { canSeeContacts, resolutionHours } from './issueView.js'
 
 const clock = new Intl.DateTimeFormat('en-CA', {
   timeZone: config.timezone,
@@ -34,7 +34,10 @@ const COLUMNS = [
   ['Exact spot', (issue) => issue.exactSpot],
   ['Description', (issue) => issue.description],
   ['Reported by', (issue) => issue.reporter?.name],
-  ['Roll or registration number', (issue) => issue.reporter?.rollNo ?? issue.reporter?.regNo],
+  [
+    'Roll or registration number',
+    (issue, viewer) => (canSeeContacts(issue.reporter, viewer) ? (issue.reporter?.rollNo ?? issue.reporter?.regNo) : ''),
+  ],
   ['Reported on', (issue) => campusTime(issue.createdAt)],
   ['Due by', (issue) => campusTime(issue.dueAt)],
   ['Resolved on', (issue) => campusTime(issue.resolvedAt)],
@@ -56,10 +59,12 @@ export function csvCell(value) {
 const line = (cells) => `${cells.map(csvCell).join(',')}\r\n`
 
 // Reads and writes a row at a time, so the file always holds every matching issue without filling memory.
-export async function writeIssuesCsv(res, filter, sort) {
+export async function writeIssuesCsv(res, filter, sort, viewer) {
   const issues = Issue.find(filter)
     .sort(sort)
-    .populate([{ path: 'department' }, { path: 'location' }, { path: 'reporter', select: 'name rollNo regNo' }])
+    // The file does not use these, and history is most of each issue's size.
+    .select('-history -beforePhotos -afterPhotos')
+    .populate([{ path: 'department' }, { path: 'location' }, { path: 'reporter', select: 'name rollNo regNo department' }])
     .lean()
     .cursor({ batchSize: 200 })
   const today = campusTime(new Date()).slice(0, 10)
@@ -71,7 +76,7 @@ export async function writeIssuesCsv(res, filter, sort) {
   res.write(`\uFEFF${line(COLUMNS.map(([name]) => name))}`)
   for await (const issue of issues) {
     if (res.destroyed) break
-    if (!res.write(line(COLUMNS.map(([, read]) => read(issue))))) {
+    if (!res.write(line(COLUMNS.map(([, read]) => read(issue, viewer))))) {
       await new Promise((resolve) => {
         res.once('drain', resolve)
         res.once('close', resolve)

@@ -3,18 +3,20 @@ import { departmentView } from './userView.js'
 
 // Counts for the campus map. The landing page shows this without a login, so it holds numbers and place names only.
 export async function getCampusMap({ now = new Date() } = {}) {
-  const [rows, locations, departments] = await Promise.all([
+  // Finished work is only counted, never loaded. This page is open to everyone, so it has to stay cheap.
+  const [rows, resolved, locations, departments] = await Promise.all([
     Issue.aggregate([
-      { $match: { hidden: null } },
+      { $match: { hidden: null, status: { $in: ['pending', 'in_progress'] } } },
       {
         $group: {
-          _id: { location: '$location', resolved: { $eq: ['$status', 'resolved'] } },
+          _id: '$location',
           count: { $sum: 1 },
           priority: { $sum: '$priority' },
           high: { $max: { $or: [{ $eq: ['$severity', 'high'] }, { $lt: ['$dueAt', now] }] } },
         },
       },
     ]),
+    Issue.countDocuments({ hidden: null, status: 'resolved' }),
     Location.find({}, 'department block active').lean(),
     Department.find().lean(),
   ])
@@ -38,15 +40,11 @@ export async function getCampusMap({ now = new Date() } = {}) {
 
   for (const location of locations) if (location.active !== false) blockFor(location)
 
-  const totals = { open: 0, resolved: 0 }
+  const totals = { open: 0, resolved }
   for (const { _id, count, priority, high } of rows) {
-    if (_id.resolved) {
-      totals.resolved += count
-      continue
-    }
     totals.open += count
     // A place that was switched off still shows while it has open issues, so the tiles add up to the total.
-    const location = locationById.get(String(_id.location))
+    const location = locationById.get(String(_id))
     if (!location) continue
     const block = blockFor(location)
     block.open += count

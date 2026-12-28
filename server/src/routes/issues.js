@@ -35,7 +35,7 @@ async function pageOfIssues(filter, sort, query, viewer) {
     .sort(sort)
     .skip((page - 1) * limit)
     .limit(limit)
-    .select('-history')
+    .select('-history -afterPhotos')
     .populate(SUMMARY_POPULATE)
     .lean()
   return { items: issues.map((issue) => summaryView(issue, viewer)), page, pages, total }
@@ -68,9 +68,9 @@ const similarSchema = z.object({
 router.get('/similar', requireActive, async (req, res) => {
   const { location, category } = parse(similarSchema, req.query)
   const issues = await Issue.find({ ...scopeFor(req.user), location, category, status: { $ne: 'resolved' } })
-    .sort({ priority: -1, createdAt: 1 })
+    .sort({ priority: -1, createdAt: 1, _id: 1 })
     .limit(5)
-    .select('-history')
+    .select('-history -afterPhotos')
     .populate(SUMMARY_POPULATE)
     .lean()
   res.json({ items: issues.map((issue) => summaryView(issue, req.user)) })
@@ -79,7 +79,7 @@ router.get('/similar', requireActive, async (req, res) => {
 router.get('/export.csv', requireStaff, async (req, res, next) => {
   const filter = await buildIssueFilter(req.query, req.user)
   try {
-    await writeIssuesCsv(res, filter, sortFor(req.query, req.user))
+    await writeIssuesCsv(res, filter, sortFor(req.query, req.user), req.user)
   } catch (error) {
     if (!res.headersSent) return next(error)
     // Cut the download off, so a broken file is never mistaken for a complete one.

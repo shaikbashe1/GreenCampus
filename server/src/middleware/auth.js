@@ -17,7 +17,11 @@ export function requireAuth(req, res, next) {
 export function requireActive(req, res, next) {
   requireAuth(req, res, () => {})
   if (req.user.accountStatus !== 'active') {
-    throw new HttpError(403, 'Your account is waiting for approval.', { code: 'NOT_APPROVED' })
+    const message =
+      req.user.accountStatus === 'rejected'
+        ? 'Your account was not approved. Correct your details and send them again.'
+        : 'Your account is waiting for approval.'
+    throw new HttpError(403, message, { code: 'NOT_APPROVED' })
   }
   if (req.user.mustChangePassword) {
     throw new HttpError(403, 'Choose a new password first.', { code: 'PASSWORD_CHANGE_REQUIRED' })

@@ -71,18 +71,24 @@ function whoDid(entry, issue, viewer) {
   return entry.actorRole === 'faculty' ? 'A faculty member' : 'A student'
 }
 
-const reporterView = (reporter) =>
-  reporter?.name
-    ? {
-        id: String(reporter._id),
-        name: reporter.name,
-        role: reporter.role,
-        department: departmentView(reporter.department),
-        rollNo: reporter.rollNo ?? null,
-        regNo: reporter.regNo ?? null,
-        mobile: reporter.mobile ?? null,
-      }
-    : null
+// An HOD sees the name on every issue in their department, but roll, registration and mobile numbers only for
+// people of their own department. The campus admin and the person themselves see everything.
+export const canSeeContacts = (person, viewer) =>
+  sameId(person, viewer) || canManageDepartment(viewer, person?.department)
+
+function reporterView(reporter, viewer) {
+  if (!reporter?.name) return null
+  const contacts = canSeeContacts(reporter, viewer)
+  return {
+    id: String(reporter._id),
+    name: reporter.name,
+    role: reporter.role,
+    department: departmentView(reporter.department),
+    rollNo: (contacts && reporter.rollNo) || null,
+    regNo: (contacts && reporter.regNo) || null,
+    mobile: (contacts && reporter.mobile) || null,
+  }
+}
 
 export function detailView(issue, viewer) {
   const summary = summaryView(issue, viewer)
@@ -99,7 +105,7 @@ export function detailView(issue, viewer) {
     rating: issue.rating
       ? { stars: issue.rating.stars, comment: issue.rating.comment ?? null, at: issue.rating.at }
       : null,
-    reporter: summary.isMine || manages ? reporterView(issue.reporter) : null,
+    reporter: summary.isMine || manages ? reporterView(issue.reporter, viewer) : null,
     history: history.map((entry) => ({
       id: String(entry._id),
       action: entry.action,

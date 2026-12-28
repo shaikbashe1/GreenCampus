@@ -7,8 +7,18 @@ import { escapeHtml } from '../lib/html.js'
 import { objectId, optionalText, parse, requireId, text, z } from '../lib/validate.js'
 import { requireCampusAdmin } from '../middleware/auth.js'
 import { uploadFields } from '../middleware/upload.js'
-import { AuditLog, Department, EMAIL_STATES, EmailOutbox, IdDocument, Issue, Location, User } from '../models/index.js'
-import { isCampusAdmin, isHod, sameId } from '../services/access.js'
+import {
+  AuditLog,
+  Department,
+  EMAIL_STATES,
+  EmailOutbox,
+  IdDocument,
+  Issue,
+  Location,
+  Notification,
+  User,
+} from '../models/index.js'
+import { isCampusAdmin, isHod, isReporterRole, sameId } from '../services/access.js'
 import { emailPasswordLink } from '../services/accountEmails.js'
 import {
   hodSchema,
@@ -25,9 +35,9 @@ import { announceHod, confirmReplacement, describePerson, seatHod } from '../ser
 import { createPasswordToken } from '../services/accountSecrets.js'
 import { audit } from '../services/audit.js'
 import { retryEmail, smtpReady } from '../services/email.js'
-import { prepareIdCard, savePhoto, storeIdCard } from '../services/images.js'
+import { prepareIdCard, removePhotos, savePhoto, storeIdCard } from '../services/images.js'
 import { locationView } from '../services/locationView.js'
-import { emitChanged } from '../services/realtime.js'
+import { disconnectUser, emitChanged } from '../services/realtime.js'
 import { accountView, departmentView } from '../services/userView.js'
 
 const router = Router()
@@ -144,6 +154,16 @@ router.delete('/departments/:id', async (req, res) => {
 
 // ---- HODs ----
 
+// Two forms sent at once can both pass the checks. The one the database refuses must not leave its photo behind.
+async function createOrClean(photoUrl, details) {
+  try {
+    return await User.create(details)
+  } catch (error) {
+    await removePhotos(photoUrl)
+    throw error
+  }
+}
+
 const ADMIN_ADVICE = 'If they are approved faculty of this department, promote them instead.'
 
 router.post('/departments/:id/hod', uploadFields({ photo: 1, idCard: 1 }), async (req, res) => {
@@ -154,13 +174,13 @@ router.post('/departments/:id/hod', uploadFields({ photo: 1, idCard: 1 }), async
     ...(photo ? {} : { photo: 'Add a photo of the HOD.' }),
     ...(idCard ? {} : { idCard: 'Add a photo of their college ID card.' }),
   })
-  await confirmReplacement(department, replace)
+  const current = await confirmReplacement(department, replace)
   await refuseDuplicates(details, { advice: ADMIN_ADVICE })
   const idJpeg = await prepareIdCard(idCard.buffer)
   const photoUrl = await savePhoto(photo.buffer, { size: 640, field: 'photo' })
 
   // Saved as deactivated first. The current HOD keeps their place until this account is complete.
-  const candidate = await User.create({
+  const candidate = await createOrClean(photoUrl, {
     ...details,
     role: 'hod',
     department: department._id,
@@ -172,9 +192,13 @@ router.post('/departments/:id/hod', uploadFields({ photo: 1, idCard: 1 }), async
   let seat
   try {
     await storeIdCard(candidate._id, idJpeg)
-    seat = await seatHod({ department, candidateId: candidate._id, promoted: false })
+    seat = await seatHod({ department, candidateId: candidate._id, promoted: false, current })
   } catch (error) {
-    await Promise.allSettled([User.deleteOne({ _id: candidate._id }), IdDocument.deleteOne({ user: candidate._id })])
+    await Promise.allSettled([
+      User.deleteOne({ _id: candidate._id }),
+      IdDocument.deleteOne({ user: candidate._id }),
+      removePhotos(photoUrl),
+    ])
     throw error
   }
   await announceHod({ admin: req.user, department, ...seat, promoted: false })
@@ -188,7 +212,7 @@ router.post('/departments/:id/hod/promote', async (req, res) => {
     z.object({ userId: objectId('Choose a faculty member from the list.'), replace: isYes }),
     req.body,
   )
-  await confirmReplacement(department, replace)
+  const current = await confirmReplacement(department, replace)
   const candidate = await User.findOne({
     _id: userId,
     role: 'faculty',
@@ -199,7 +223,7 @@ router.post('/departments/:id/hod/promote', async (req, res) => {
     const message = `Choose an approved faculty member of ${department.code}.`
     throw badRequest(message, { userId: message })
   }
-  const seat = await seatHod({ department, candidateId: candidate._id, promoted: true })
+  const seat = await seatHod({ department, candidateId: candidate._id, promoted: true, current })
   await announceHod({ admin: req.user, department, ...seat, promoted: true })
   emitChanged('people')
   res.json({ department: await oneDepartment(department._id) })
@@ -213,6 +237,7 @@ router.delete('/departments/:id/hod', async (req, res) => {
     { returnDocument: 'after' },
   ).populate('department')
   if (!hod) throw notFound(`${department.code} has no HOD.`)
+  disconnectUser(hod._id)
   await Department.updateOne({ _id: department._id }, { $set: { hod: null } })
   await audit(req.user, 'Removed HOD', describePerson(hod), 'The account was deactivated.')
   emitChanged('people')
@@ -377,6 +402,7 @@ router.post('/users/:id/deactivate', async (req, res) => {
     .select('+passwordHash')
     .populate('department')
   if (!updated) throw conflict(`${user.name}'s account is already deactivated.`)
+  disconnectUser(updated._id)
   await Department.updateMany({ hod: updated._id }, { $set: { hod: null } })
   await audit(req.user, 'Deactivated account', describePerson(updated))
   emitChanged('people')
@@ -424,6 +450,30 @@ router.post('/users/:id/password-link', async (req, res) => {
   await emailPasswordLink(user, await createPasswordToken(user._id))
   await audit(req.user, 'Sent password link', describePerson(user))
   res.json({ user: withPasswordState(user) })
+})
+
+// A rejected or fake sign-up would otherwise hold on to someone else's roll number, mobile or email for good.
+// Approved people are never deleted, only deactivated, so the history of their issues stays readable.
+router.delete('/users/:id', async (req, res) => {
+  const user = await findUser(req.params.id)
+  const refuse = () => conflict(`${user.name} was approved before, so this account can only be deactivated.`)
+  if (!isReporterRole(user) || user.approvedAt) throw refuse()
+  const deleted = await User.findOneAndDelete({
+    _id: user._id,
+    role: { $in: ['student', 'faculty'] },
+    accountStatus: { $ne: 'active' },
+    approvedAt: null,
+  })
+  if (!deleted) throw refuse()
+  disconnectUser(deleted._id)
+  await Promise.all([
+    IdDocument.deleteOne({ user: user._id }),
+    Notification.deleteMany({ user: user._id }),
+    removePhotos(deleted.photo),
+  ])
+  await audit(req.user, 'Deleted account', describePerson(user), 'It was never approved.')
+  emitChanged('people')
+  res.json({ ok: true })
 })
 
 // ---- Audit log ----
@@ -501,7 +551,9 @@ router.post('/outbox/:id/retry', async (req, res) => {
   if (entry.state === 'queued' && Date.now() - entry.updatedAt.getTime() < STILL_SENDING_MS) {
     throw conflict('This email is being sent right now. Check again in a minute.')
   }
-  res.json({ email: emailWithBody(await retryEmail(entry)) })
+  const retried = await retryEmail(entry)
+  if (!retried) throw conflict('This email is already being sent again.')
+  res.json({ email: emailWithBody(retried) })
 })
 
 // ---- QR sheet ----

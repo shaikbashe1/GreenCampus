@@ -133,7 +133,8 @@ describe('2. Only the IT HOD hears about it and can act on it', () => {
     expectStatus(queue, 200)
     expect(idsIn(queue)).toEqual([shared.issueId])
     const detail = await as.itHod.get(`/api/issues/${shared.issueId}`)
-    expect(detail.body.issue.reporter).toMatchObject({ name: 'Asha Sample', mobile: '9111111111' })
+// The reporter is a CSE student, so the IT HOD sees the name but not the private numbers.
+    expect(detail.body.issue.reporter).toMatchObject({ name: 'Asha Sample', mobile: null, rollNo: null })
     expect(detail.body.issue.can).toMatchObject({ start: true, resolve: false })
   })
 

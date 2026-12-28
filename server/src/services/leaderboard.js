@@ -25,6 +25,8 @@ const topStudents = () =>
     { $match: CREDITED },
     // The newest resolved date is the moment this person reached their current count.
     { $group: { _id: '$reporter', resolved: { $sum: 1 }, reachedAt: { $max: '$resolvedAt' } } },
+    // Best first, so only the first few people are looked up instead of everyone who ever reported.
+    { $sort: { resolved: -1, reachedAt: 1, _id: 1 } },
     {
       $lookup: {
         from: User.collection.name,
@@ -38,8 +40,8 @@ const topStudents = () =>
       },
     },
     { $unwind: '$student' },
-    { $sort: { resolved: -1, reachedAt: 1, 'student.name': 1 } },
     { $limit: TOP_STUDENTS },
+    { $sort: { resolved: -1, reachedAt: 1, 'student.name': 1 } },
   ])
 
 const missingLast = (a, b, compare) => {

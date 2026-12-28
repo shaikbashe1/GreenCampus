@@ -128,7 +128,8 @@ export async function buildIssueFilter(query = {}, user) {
   const statuses = choices('status', query.status, [...STATUSES, 'open']).flatMap((status) =>
     status === 'open' ? ['pending', 'in_progress'] : [status],
   )
-  if (statuses.length) and.push({ status: { $in: [...new Set(statuses)] } })
+  // Naming all three changes no result, but lets the queue index supply the order when no status is picked.
+  and.push({ status: { $in: statuses.length ? [...new Set(statuses)] : STATUSES } })
 
   const department = idFilter('department', query.department)
   if (department) and.push({ department })

@@ -5,6 +5,7 @@ import { emailApproved, emailHodAssigned, emailRejected } from './accountEmails.
 import { createPasswordToken } from './accountSecrets.js'
 import { audit } from './audit.js'
 import { notify } from './notify.js'
+import { disconnectUser } from './realtime.js'
 
 const ROLE_WORDS = { student: 'student', faculty: 'faculty', hod: 'HOD', campus_admin: 'campus admin' }
 
@@ -88,11 +89,18 @@ export async function rejectAccount(reviewer, id, reason) {
 
 // Makes this account the department's HOD. The old HOD is deactivated only now, after every check has passed,
 // and is put back if a later step fails. Call announceHod() once this has succeeded.
-export async function seatHod({ department, candidateId, promoted }) {
-  const previous = await User.findOneAndUpdate(
-    { role: 'hod', department: department._id, accountStatus: 'active', _id: { $ne: candidateId } },
-    { $set: { accountStatus: 'deactivated' }, $inc: { sessionVersion: 1 }, $unset: { passwordToken: 1 } },
-  )
+// `current` is the HOD the campus admin agreed to replace, from confirmReplacement(). Nobody else is ever removed.
+export async function seatHod({ department, candidateId, promoted, current }) {
+  const justChanged = () => conflict(`The HOD of ${department.code} has just changed. Refresh the page and try again.`)
+  let previous = null
+  if (current) {
+    previous = await User.findOneAndUpdate(
+      { _id: current._id, role: 'hod', department: department._id, accountStatus: 'active' },
+      { $set: { accountStatus: 'deactivated' }, $inc: { sessionVersion: 1 }, $unset: { passwordToken: 1 } },
+    )
+    if (!previous) throw justChanged()
+    disconnectUser(previous._id)
+  }
   let hod
   try {
     hod = await User.findOneAndUpdate(
@@ -112,7 +120,8 @@ export async function seatHod({ department, candidateId, promoted }) {
     } catch (undoError) {
       console.error(`[accounts] could not put back the HOD of ${department.code}`, undoError)
     }
-    throw error
+    // Another assignment got there first. The unique index allows one active HOD per department.
+    throw error?.code === 11000 ? justChanged() : error
   }
   return { hod, previous }
 }
@@ -135,4 +144,5 @@ export async function confirmReplacement(department, replace) {
   if (current && !replace) {
     throw conflict(`${current.name} is the HOD of ${department.code}. Confirm that you want to replace them.`)
   }
+  return current
 }

@@ -41,7 +41,10 @@ router.get('/', async (req, res) => {
     }),
     User.countDocuments({ ...scope, accountStatus: 'pending_approval' }),
   ])
-  const cards = await IdDocument.find({ user: { $in: list.docs.map((user) => user._id) } }).select('user')
+  const cards = await IdDocument.find({ user: { $in: list.docs.map((user) => user._id) } })
+    // Only the owner, which the index holds, so no card image is read.
+    .select({ user: 1, _id: 0 })
+    .lean()
   const withCard = new Set(cards.map((card) => String(card.user)))
   res.json({
     items: list.docs.map((user) =>

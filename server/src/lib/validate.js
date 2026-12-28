@@ -9,7 +9,8 @@ export function parse(schema, input) {
   const fields = {}
   for (const issue of result.error.issues) {
     const key = issue.path.join('.') || 'form'
-    fields[key] ??= issue.message
+    // zod's own wording, such as "expected string, received array", means nothing to the person reading it.
+    fields[key] ??= issue.message.startsWith('Invalid input') ? 'Check this and try again.' : issue.message
   }
   throw badRequest('Check the highlighted fields and try again.', fields)
 }
@@ -22,15 +23,24 @@ export function requireId(value, message) {
 const blankToUndefined = (value) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value
 
+// Null bytes and other invisible control characters have no place in a name or description. Line breaks stay.
+const withoutControls = (value) => value.replace(/[^\P{Cc}\n\t]/gu, '').trim()
+
 export const text = (label, max = 120) =>
   z
     .string({ error: `Enter ${label}.` })
-    .trim()
-    .min(1, `Enter ${label}.`)
-    .max(max, `Keep this under ${max} characters.`)
+    .transform(withoutControls)
+    .pipe(z.string().min(1, `Enter ${label}.`).max(max, `Keep this under ${max} characters.`))
 
 export const optionalText = (max = 500) =>
-  z.preprocess(blankToUndefined, z.string().trim().max(max, `Keep this under ${max} characters.`).optional())
+  z.preprocess(
+    blankToUndefined,
+    z
+      .string({ error: 'Enter plain text.' })
+      .transform(withoutControls)
+      .pipe(z.string().max(max, `Keep this under ${max} characters.`))
+      .optional(),
+  )
 
 export const email = z
   .string({ error: 'Enter an email address.' })

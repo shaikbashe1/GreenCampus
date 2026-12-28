@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, UserCheck, UserRoundCheck, UserRoundX, Users } from 'lucide-react'
+import { KeyRound, Trash2, UserCheck, UserRoundCheck, UserRoundX, Users } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { ACCOUNT_STATE_OPTIONS, AccountState } from '../../components/admin/AccountState.jsx'
 import { MoreMenu } from '../../components/admin/MoreMenu.jsx'
@@ -21,7 +21,7 @@ import {
 } from '../../components/ui/index.js'
 import { api } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
-import { ROLE_LABELS } from '../../lib/constants.js'
+import { ROLE_LABELS, isReporter } from '../../lib/constants.js'
 
 const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))
 
@@ -63,6 +63,10 @@ export default function People() {
       !off && { label: 'Send password link', icon: KeyRound, onClick: () => setDialog({ kind: 'link', person: item }) },
       !off && { label: 'Deactivate account', icon: UserRoundX, danger: true, onClick: () => setDialog({ kind: 'deactivate', person: item }) },
       off && { label: 'Reactivate account', icon: UserRoundCheck, onClick: () => reactivate.mutate(item.id) },
+      // The server refuses this for anyone who was ever approved.
+      isReporter(item) &&
+        item.accountStatus !== 'active' &&
+        !item.approvedAt && { label: 'Delete account', icon: Trash2, danger: true, onClick: () => setDialog({ kind: 'delete', person: item }) },
     ]
   }
 
@@ -152,6 +156,21 @@ export default function People() {
       >
         They are logged out now and cannot log in again. Their past reports stay, and you can reactivate the account later.
         {person?.role === 'hod' ? ` ${person.department?.code} will have no HOD until you assign one.` : ''}
+      </ConfirmDialog>
+      <ConfirmDialog
+        danger
+        open={dialog.kind === 'delete'}
+        onClose={close}
+        title={`Delete ${person?.name}'s account?`}
+        confirmLabel="Delete account"
+        onConfirm={async () => {
+          await api(`/admin/users/${person.id}`, { method: 'DELETE' })
+          toast('Account deleted')
+          refresh()
+        }}
+      >
+        Use this for a fake or mistaken sign-up. The account and its ID card are removed for good, and the email, mobile number and roll or
+        registration number can be used to sign up again.
       </ConfirmDialog>
     </>
   )

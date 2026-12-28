@@ -220,8 +220,22 @@ describe('permissions', () => {
     expect(own.body.issue.history.map((entry) => entry.who)).toEqual(['You', 'A student', 'A faculty member'])
     for (const user of [it_.hod, admin]) {
       const { body } = await as(user).get(`/issues/${issue.id}`)
-      expect(body.issue.reporter).toMatchObject({ name: cse.student.name, mobile: cse.student.mobile })
+      expect(body.issue.reporter.name).toBe(cse.student.name)
     }
+  })
+
+  it('shows contact numbers to an HOD only for people of their own department', async () => {
+    const elsewhere = await reported(cse.student, it_.place)
+    const { reporter } = (await as(it_.hod).get(`/issues/${elsewhere.id}`)).body.issue
+    expect(reporter).toMatchObject({ name: cse.student.name, department: { code: 'CSE' }, rollNo: null, mobile: null })
+    expect((await as(it_.hod).get('/issues/export.csv')).text).not.toContain(cse.student.rollNo)
+
+    const own = await reported(cse.student, cse.place)
+    for (const [user, issue] of [[cse.hod, own], [admin, own], [admin, elsewhere], [cse.student, elsewhere]]) {
+      const { body } = await as(user).get(`/issues/${issue.id}`)
+      expect(body.issue.reporter).toMatchObject({ rollNo: cse.student.rollNo, mobile: cse.student.mobile })
+    }
+    expect((await as(cse.hod).get('/issues/export.csv')).text).toContain(cse.student.rollNo)
   })
 })
 

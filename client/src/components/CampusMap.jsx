@@ -1,7 +1,8 @@
 import { MapPinned, TriangleAlert } from 'lucide-react'
-import { Link } from 'react-router'
+import { useRef, useState } from 'react'
 import { PLAN, PRIORITY_STEPS, SITES } from '../config/campusMap.js'
 import { plural } from '../lib/format.js'
+import { BlockPopup } from './BlockPopup.jsx'
 import { EmptyState, Skeleton } from './ui/index.js'
 
 // Step 0 means nothing is open. Steps 1 to 4 follow the summed priority of the open issues.
@@ -20,44 +21,50 @@ const describe = (block) => {
   return `${block.block}: ${count}${block.high ? ', high severity or overdue' : ''}`
 }
 
-// One pin on the plan. The label hides on small screens, where the list below does the work.
-function Pin({ block, site, href }) {
+// A map marker like the ones in map apps: a drop-shaped pin whose tip sits on the block, with the open count inside.
+function Pin({ block, site, order, selected, onSelect }) {
   const step = STEPS[stepFor(block)]
-  const inside = (
-    <>
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-expanded={selected}
+      className={`map-pin group absolute flex min-h-11 min-w-11 flex-col items-center justify-end rounded-lg outline-offset-2 focus-visible:outline-3 focus-visible:outline-focus ${selected ? 'z-20' : 'z-10 hover:z-20'}`}
+      style={{ left: `${site.x}%`, top: `${site.y}%`, animationDelay: `${order * 60}ms` }}
+    >
       <span
         aria-hidden="true"
-        className="inline-flex min-w-7 items-center justify-center gap-1 rounded-full border-2 border-[var(--surface)] px-1.5 py-0.5 text-sm font-bold shadow-sm transition-colors duration-500"
-        style={{ background: step.fill, color: step.text }}
-      >
-        {block.open}
-        {block.high ? <TriangleAlert size={13} className="text-urgent" /> : null}
-      </span>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none hidden rounded bg-[var(--surface)]/85 px-1 text-sm font-semibold text-ink @md:inline"
+        className="pointer-events-none mb-1 hidden whitespace-nowrap rounded-md border border-line bg-surface px-1.5 text-sm font-semibold text-ink shadow-md @lg:inline"
       >
         {site.label}
       </span>
-      <span className="sr-only">{describe(block)}</span>
-    </>
-  )
-  const classes =
-    'absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full p-1 outline-offset-2 focus-visible:outline-3 focus-visible:outline-focus'
-  const position = { left: `${site.x}%`, top: `${site.y}%` }
-  return href ? (
-    <Link to={href} className={`${classes} hover:bg-[var(--surface)]/60`} style={position}>
-      {inside}
-    </Link>
-  ) : (
-    <span className={classes} style={position}>
-      {inside}
-    </span>
+      <span
+        aria-hidden="true"
+        className={`relative block origin-bottom transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-110 ${selected ? '-translate-y-1.5 scale-125' : ''}`}
+      >
+        <svg width="34" height="44" viewBox="0 0 34 44" className="block drop-shadow-lg">
+          <path
+            d="M17 43C17 43 2 26.500 2 16.500a15 15 0 0 1 30 0C32 26.500 17 43 17 43Z"
+            style={{ fill: step.fill, stroke: 'var(--surface)', strokeWidth: 2.5 }}
+          />
+        </svg>
+        <span className="absolute inset-x-0 top-1.5 text-center text-sm font-bold" style={{ color: step.text }}>
+          {block.open}
+        </span>
+        {block.high ? (
+          <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-urgent-tint text-urgent shadow">
+            <TriangleAlert size={13} />
+          </span>
+        ) : null}
+      </span>
+      {block.high ? <span aria-hidden="true" className="map-ping" /> : null}
+      <span className="sr-only">{describe(block)}. Show the issues.</span>
+    </button>
   )
 }
 
 // One row in the list under the plan. This is how the map works on a phone and with a screen reader.
-function Row({ block, href }) {
+function Row({ block, onSelect }) {
   const step = STEPS[stepFor(block)]
   const inside = (
     <>
@@ -79,12 +86,10 @@ function Row({ block, href }) {
     </>
   )
   const classes = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left'
-  return href ? (
-    <Link to={href} className={`${classes} hover:bg-sunken`}>
+  return (
+    <button type="button" onClick={onSelect} className={`${classes} hover:bg-sunken`}>
       {inside}
-    </Link>
-  ) : (
-    <span className={classes}>{inside}</span>
+    </button>
   )
 }
 
@@ -93,6 +98,8 @@ function Row({ block, href }) {
  * `blocks` comes from GET /public/map. `hrefFor(block)` returns a path, or leave it out for counts only.
  */
 export function CampusMap({ blocks, loading = false, hrefFor }) {
+  const [picked, setPicked] = useState(null)
+  const mapRef = useRef(null)
   if (loading) {
     return (
       <div className="flex flex-col gap-3">
@@ -111,30 +118,52 @@ export function CampusMap({ blocks, loading = false, hrefFor }) {
 
   const placed = blocks.filter((block) => SITES[block.block])
   const elsewhere = blocks.filter((block) => !SITES[block.block])
-  const href = (block) => (hrefFor ? hrefFor(block) : null)
+  const current = blocks.find((block) => block.block === picked)
+  const pickFromList = (name) => {
+    setPicked(name)
+    mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
 
   return (
     <div className="@container flex flex-col gap-3">
-      <div
-        className="relative overflow-hidden rounded-xl border border-line bg-sunken"
-        style={{ aspectRatio: PLAN.aspect }}
-      >
-        <img src={PLAN.image} alt={PLAN.alt} className="size-full object-cover" loading="lazy" />
-        {placed.map((block) => (
-          <Pin key={block.block} block={block} site={SITES[block.block]} href={href(block)} />
-        ))}
+      <div ref={mapRef} className="relative">
+        <div
+          className="relative overflow-hidden rounded-xl border border-line bg-sunken"
+          style={{ aspectRatio: PLAN.aspect }}
+        >
+          <img src={PLAN.image} alt={PLAN.alt} className="size-full object-cover" />
+          {placed.map((block, order) => (
+            <Pin
+              key={block.block}
+              block={block}
+              site={SITES[block.block]}
+              order={order}
+              selected={picked === block.block}
+              onSelect={() => setPicked(picked === block.block ? null : block.block)}
+            />
+          ))}
+        </div>
+        {current ? (
+          <BlockPopup
+            key={current.block}
+            block={current}
+            onRight={(SITES[current.block]?.x ?? 0) < 50}
+            listHref={hrefFor ? hrefFor(current) : null}
+            onClose={() => setPicked(null)}
+          />
+        ) : null}
       </div>
 
       <ul className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
         {[...placed, ...elsewhere].map((block) => (
           <li key={block.block}>
-            <Row block={block} href={href(block)} />
+            <Row block={block} onSelect={() => pickFromList(block.block)} />
           </li>
         ))}
       </ul>
 
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-        <span>Numbers are open issues.</span>
+        <span>Numbers are open issues. Tap a pin to see them.</span>
         <span className="inline-flex items-center gap-1.5">
           Nothing open
           <span aria-hidden="true" className="inline-flex overflow-hidden rounded border border-line">

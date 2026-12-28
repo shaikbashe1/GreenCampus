@@ -209,3 +209,12 @@
     background: #ffffff;
   }
 }
+
+/* Campus map: pins drop in, urgent ones ping, the popup and its rows slide up. */
+.map-pin { transform: translate(-50%, -100%); animation: gc-drop 0.45s cubic-bezier(0.3, 1.4, 0.6, 1) backwards; }
+.map-ping { position: absolute; bottom: -6px; left: 50%; width: 22px; height: 12px; margin-left: -11px; border: 2px solid var(--urgent); border-radius: 50%; animation: gc-ping 1.6s ease-out infinite; pointer-events: none; }
+.map-popup, .map-entry { animation: gc-slide 0.28s ease-out backwards; }
+@keyframes gc-drop { from { opacity: 0; transform: translate(-50%, -160%); } }
+@keyframes gc-ping { from { opacity: 1; transform: scale(0.4); } to { opacity: 0; transform: scale(2); } }
+@keyframes gc-slide { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: reduce) { .map-pin, .map-ping, .map-popup, .map-entry { animation: none; } }

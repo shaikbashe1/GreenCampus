@@ -48,11 +48,11 @@ export async function answer(message, lang) {
   const basic = builtInAnswer(message, lang)
   if (!config.gemini.apiKey || config.isTest) return basic
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${config.gemini.model}:generateContent`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${config.gemini.chatModel}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.gemini.apiKey },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: rules(lang) }] }, contents: [{ role: 'user', parts: [{ text: message }] }] }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(20_000),
     })
     if (!response.ok) throw new Error(`status ${response.status}`)
     const data = await response.json()

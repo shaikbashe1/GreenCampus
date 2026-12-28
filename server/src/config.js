@@ -114,6 +114,8 @@ export const config = {
   gemini: {
     apiKey: env('GEMINI_API_KEY'),
     model: env('GEMINI_MODEL', 'gemini-flash-latest'),
+    // The chat wants quick replies, so it uses the lighter model.
+    chatModel: env('GEMINI_CHAT_MODEL', 'gemini-flash-lite-latest'),
   },
 
   securityPhone: env('SECURITY_PHONE'),

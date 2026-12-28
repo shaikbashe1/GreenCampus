@@ -197,3 +197,17 @@ Socket.IO on the same address. `changed` `{ topic: "issues"|"people" }` and `not
 ## Links used in emails and notifications
 
 `/issues/:id` for any issue (staff are sent on to the queue), `/manage/approvals`, `/waiting`, `/set-password?token=...`, `/report?loc=<locationId>`.
+
+## Workers and tasks
+
+| Route | Who | Body | Returns |
+| --- | --- | --- | --- |
+| `GET /workers` | HOD, campus admin | | `{ items: [{ id, name, email, phone, trade, available, busyWith }] }` |
+| `POST /workers`, `PATCH /workers/:id`, `DELETE /workers/:id` | campus admin | `{ name, email, phone, trade, available? }` | `{ worker }` or `{ ok }` |
+| `GET /issues/:id/task` | HOD, campus admin | | `{ task, suggestedTrade, canAssign, emailReady }` |
+| `POST /issues/:id/assign` | HOD, campus admin | `{ workerId, note? }` | 201 `{ task }`, 409 if the worker is busy or the issue already has a task |
+| `POST /issues/:id/task/approve`, `/send-back` `{ reason }`, `/cancel` | HOD, campus admin | | `{ ok }` |
+| `GET /tasks/:token`, `GET /tasks/:token/photos/:index` | the private link | | `{ task }` or the photo. Never says who reported it |
+| `POST /tasks/:token/accept`, `/start`, `/decline` `{ reason }`, `/submit` **multipart** `remark`, `photos` | the private link | | `{ task }` |
+
+`trade`: `plumber electrician cleaner gardener general`. Task `state`: `sent accepted started submitted approved declined cancelled`.

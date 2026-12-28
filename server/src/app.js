@@ -24,19 +24,27 @@ export function createApp() {
   app.disable('x-powered-by')
   if (config.trustProxy) app.set('trust proxy', 1)
 
+  // The Google addresses are what "Sign in with Google" needs to load; its own guide lists exactly these.
+  const GOOGLE_SIGN_IN = 'https://accounts.google.com/gsi/'
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
           'img-src': ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com'],
-          'connect-src': ["'self'", 'ws:', 'wss:'],
+          'connect-src': ["'self'", 'ws:', 'wss:', GOOGLE_SIGN_IN],
+          'script-src': ["'self'", `${GOOGLE_SIGN_IN}client`],
+          'frame-src': ["'self'", GOOGLE_SIGN_IN],
+          'style-src': ["'self'", "'unsafe-inline'", `${GOOGLE_SIGN_IN}style`],
           'font-src': ["'self'", 'data:'],
           // A phone demo uses plain http over the laptop's address.
           'upgrade-insecure-requests': config.isProduction ? [] : null,
         },
       },
       strictTransportSecurity: config.isProduction,
-      crossOriginOpenerPolicy: config.isProduction,
+      // Google's sign-in window is a pop-up, which plain "same-origin" would cut off.
+      crossOriginOpenerPolicy: config.isProduction ? { policy: 'same-origin-allow-popups' } : false,
+      // Google asks for this one while testing over plain http on localhost.
+      referrerPolicy: { policy: config.isProduction ? 'strict-origin-when-cross-origin' : 'no-referrer-when-downgrade' },
       originAgentCluster: false,
     }),
   )

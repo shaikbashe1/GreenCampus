@@ -1,4 +1,12 @@
-// Draws every picture used by the demo data, so nothing is downloaded and no real person or card appears.
+// Every picture the demo data uses.
+//
+// Issue photos are real photographs from server/src/seed/photos (public domain, see CREDITS.md there),
+// each marked SAMPLE in a corner. Categories without photos fall back to the drawings below, so the
+// seed still works when nothing has been downloaded. Staff portraits and ID cards are always drawn:
+// no real person and no real ID card ever appears in this project.
+import { existsSync } from 'node:fs'
+// Named nodePath because `path` below is this file's own SVG path helper.
+import nodePath from 'node:path'
 import sharp from 'sharp'
 import { savePhoto } from '../services/images.js'
 
@@ -246,15 +254,62 @@ const draw = (body, width = W, height = H) =>
 
 export const drawScene = (category, variant, fixed) => draw(SCENES[category][variant](fixed) + sampleTag)
 
+// Real photographs, downloaded by scripts/fetch-photos.js. Each entry is one before-and-after pair,
+// so a sample issue shows the same place broken and then fixed. Categories missing here use the
+// drawings above, and so does any pair whose files have not been downloaded.
+const PHOTO_DIR = nodePath.join(import.meta.dirname, 'photos')
+const PHOTO_PAIRS = {
+  water: [
+    ['water-before-1.jpg', 'water-after-1.jpg'],
+    ['water-before-2.jpg', 'water-after-2.jpg'],
+    ['water-before-3.jpg', 'water-after-3.jpg'],
+  ],
+  electricity: [
+    ['electricity-before-1.jpg', 'electricity-after-1.jpg'],
+    ['electricity-before-2.jpg', 'electricity-after-2.jpg'],
+  ],
+}
+
+const hasPhoto = (file) => existsSync(nodePath.join(PHOTO_DIR, file))
+
+// Puts a small SAMPLE label in the corner of a real photo, so demo data can never be mistaken for a
+// real report. The label is sized from the photo itself, and the subject stays uncovered.
+async function labelPhoto(file) {
+  const image = sharp(nodePath.join(PHOTO_DIR, file)).rotate()
+  const { width = W, height = H } = await image.metadata()
+  const box = Math.max(120, Math.round(width * 0.15))
+  const tall = Math.round(box * 0.28)
+  const pad = Math.round(width * 0.022)
+  const label = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${tall}">` +
+      `<rect x="0" y="0" width="${box}" height="${tall}" rx="${Math.round(tall * 0.22)}" fill="${C.ink}" opacity="0.82"/>` +
+      `<text x="${box / 2}" y="${Math.round(tall * 0.72)}" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" ` +
+      `font-size="${Math.round(tall * 0.58)}" font-weight="700" letter-spacing="${Math.round(tall * 0.1)}" fill="#ffffff">SAMPLE</text></svg>`,
+  )
+  return image
+    .composite([{ input: label, top: height - tall - pad, left: pad }])
+    .jpeg({ quality: 82, mozjpeg: true })
+    .toBuffer()
+}
+
 // Saves one small shared set: { water: { before: [url, url], after: [url, url] }, ... }.
+// Real photos come first, and a drawing fills in wherever there is no photo.
 export async function saveSampleScenes() {
   const saved = {}
   for (const category of Object.keys(SCENES)) {
-    saved[category] = { before: [], after: [] }
-    for (let variant = 0; variant < SCENES[category].length; variant += 1) {
-      saved[category].before.push(await savePhoto(await drawScene(category, variant, false)))
-      saved[category].after.push(await savePhoto(await drawScene(category, variant, true)))
+    const before = []
+    const after = []
+    for (const [brokenFile, fixedFile] of PHOTO_PAIRS[category] ?? []) {
+      // Both halves must be there, or the before-and-after slider would compare a photo with a drawing.
+      if (!hasPhoto(brokenFile) || !hasPhoto(fixedFile)) continue
+      before.push(await savePhoto(await labelPhoto(brokenFile)))
+      after.push(await savePhoto(await labelPhoto(fixedFile)))
     }
+    for (let variant = 0; variant < SCENES[category].length; variant += 1) {
+      before.push(await savePhoto(await drawScene(category, variant, false)))
+      after.push(await savePhoto(await drawScene(category, variant, true)))
+    }
+    saved[category] = { before, after }
   }
   return saved
 }

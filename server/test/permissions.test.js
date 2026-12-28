@@ -124,6 +124,9 @@ const ROUTES = {
   'POST /api/auth/signup/student': { who: OPEN, ok: 400 },
   'POST /api/auth/signup/faculty': { who: OPEN, ok: 400 },
   'POST /api/auth/login': { who: OPEN, ok: 400 },
+  // 503 because this server has no GOOGLE_CLIENT_ID set; with one it answers 401 for a bad credential.
+  'POST /api/auth/google': { who: OPEN, ok: 503 },
+  'POST /api/auth/check-id-card': { who: OPEN, ok: 400 },
   'POST /api/auth/verify-code': { who: OPEN, ok: 400 },
   'POST /api/auth/logout': { who: OPEN, ok: 200 },
   'GET /api/auth/set-password/:token': { who: OPEN, ok: 200, make: () => ({ token: world.passwordToken }) },

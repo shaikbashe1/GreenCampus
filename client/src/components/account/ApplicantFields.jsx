@@ -34,7 +34,7 @@ function DepartmentField(props) {
 }
 
 // Step 1 of sign-up, and the whole correction form after a rejection.
-export function ApplicantFields({ role, form, withPassword = false }) {
+export function ApplicantFields({ role, form, withPassword = false, lockedEmail = false }) {
   const student = role === 'student'
   return (
     <div className="grid gap-5 sm:grid-cols-2">
@@ -44,7 +44,8 @@ export function ApplicantFields({ role, form, withPassword = false }) {
         type="email"
         inputMode="email"
         autoComplete="email"
-        hint="You log in with this."
+        hint={lockedEmail ? 'From your Google account. You log in with Google.' : 'You log in with this.'}
+        readOnly={lockedEmail}
         {...form.bind('email')}
       />
       <TextField

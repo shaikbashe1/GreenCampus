@@ -15,6 +15,7 @@ import {
   signUpSchemas,
 } from '../services/accountForms.js'
 import { describePerson, reviewersFor, tell } from '../services/accountReview.js'
+import { checkIdCard } from '../services/idCardCheck.js'
 import {
   claimAdminTry,
   clearAdminTries,
@@ -26,6 +27,7 @@ import {
   readChallenge,
   usablePasswordToken,
 } from '../services/accountSecrets.js'
+import { createSignupToken, readSignupToken, verifiedGoogleAccount } from '../services/googleAuth.js'
 import { prepareIdCard, removePhotos, savePhoto, storeIdCard } from '../services/images.js'
 import { disconnectUser, emitChanged } from '../services/realtime.js'
 import { endSession, startSession } from '../services/session.js'
@@ -37,22 +39,43 @@ const PROFILE_PHOTO = { size: 640, field: 'photo' }
 const NEED_ID_CARD = 'Add a photo of your college ID card.'
 const NEED_PHOTO = 'Add a profile photo.'
 
+// Refuses a card that does not show this person's name and number. Reading is switched off during tests.
+async function refuseWrongIdCard(idJpeg, person) {
+  if (!config.idCardCheck) return
+  const check = await checkIdCard(idJpeg, person)
+  if (!check.ok) throw badRequest(check.reason, { idCard: check.reason })
+}
+
 router.get('/me', (req, res) => res.json({ user: req.user ? accountView(req.user) : null }))
 
 // ---- Sign-up ----
 
+// Google has already proved the address, so these sign-ups choose no password.
+const googleSignUpSchemas = {
+  student: signUpSchemas.student.omit({ password: true }),
+  faculty: signUpSchemas.faculty.omit({ password: true }),
+}
+
 const signUp = (role) => async (req, res) => {
   const idCard = req.files.idCard[0]
   const photo = req.files.photo?.[0]
-  const form = parseForm(signUpSchemas[role], req.body, {
-    ...(idCard ? {} : { idCard: NEED_ID_CARD }),
-    ...(role === 'faculty' && !photo ? { photo: NEED_PHOTO } : {}),
-  })
+  const google = req.body?.googleToken ? readSignupToken(req.body.googleToken) : null
+  const form = parseForm(
+    google ? googleSignUpSchemas[role] : signUpSchemas[role],
+    // The address comes from the token Google signed, never from the form.
+    google ? { ...req.body, email: google.email } : req.body,
+    {
+      ...(idCard ? {} : { idCard: NEED_ID_CARD }),
+      ...(role === 'faculty' && !photo ? { photo: NEED_PHOTO } : {}),
+    },
+  )
   const department = await requireSignUpDepartment(form.department)
   await refuseDuplicates(form, { advice: 'Log in instead.' })
 
   // Both images are decoded before the account exists, so a broken file never leaves half an account.
   const idJpeg = await prepareIdCard(idCard.buffer)
+  // Reads the card and checks it really carries this person's name and number before the account exists.
+  await refuseWrongIdCard(idJpeg, { name: form.name, idNumber: form.rollNo ?? form.regNo, role })
   const photoUrl = role === 'faculty' ? await savePhoto(photo.buffer, PROFILE_PHOTO) : undefined
   const { password: plain, ...details } = form
   let user
@@ -62,7 +85,8 @@ const signUp = (role) => async (req, res) => {
       role,
       department: department._id,
       photo: photoUrl,
-      passwordHash: await hashPassword(plain),
+      // A Google account has no password of its own, so there is no hash to store.
+      passwordHash: plain ? await hashPassword(plain) : undefined,
       accountStatus: 'pending_approval',
     })
     await storeIdCard(user._id, idJpeg)
@@ -82,6 +106,26 @@ const signUp = (role) => async (req, res) => {
   startSession(res, user)
   res.status(201).json({ user: accountView(user) })
 }
+
+// Checks a card without creating anything, so the sign-up screen can show the result straight away.
+// The image is never stored here.
+router.post(
+  '/check-id-card',
+  signupLimiter,
+  uploadFields({ idCard: 1 }),
+  async (req, res) => {
+    const idCard = req.files.idCard[0]
+    if (!idCard) throw badRequest(NEED_ID_CARD, { idCard: NEED_ID_CARD })
+    const { name, idNumber } = parse(
+      z.object({ name: z.string().trim().max(80).default(''), idNumber: z.string().trim().max(30).default('') }),
+      req.body,
+    )
+    const check = config.idCardCheck
+      ? await checkIdCard(await prepareIdCard(idCard.buffer), { name, idNumber, role: 'student' })
+      : { ok: true, engine: 'unchecked' }
+    res.json({ ok: check.ok, reason: check.reason ?? null, found: check.found ?? null, checked: check.engine !== 'unchecked' })
+  },
+)
 
 router.post('/signup/student', signupLimiter, uploadFields({ idCard: 1 }), signUp('student'))
 router.post('/signup/faculty', signupLimiter, uploadFields({ photo: 1, idCard: 1 }), signUp('faculty'))
@@ -103,6 +147,7 @@ router.put('/application', requireAuth, uploadFields({ photo: 1, idCard: 1 }), a
   await refuseDuplicates(form, { exceptId: me._id })
 
   const idJpeg = idCard ? await prepareIdCard(idCard.buffer) : null
+  if (idJpeg) await refuseWrongIdCard(idJpeg, { name: form.name, idNumber: form.rollNo ?? form.regNo, role: me.role })
   const photoUrl = photo && me.role === 'faculty' ? await savePhoto(photo.buffer, PROFILE_PHOTO) : null
   if (idJpeg) await storeIdCard(me._id, idJpeg)
 
@@ -142,11 +187,17 @@ const loginSchema = z.object({
   password: z.string({ error: 'Enter your password.' }).min(1, 'Enter your password.').max(200, 'Enter your password.'),
 })
 const WRONG_LOGIN = 'That email and password do not match. Check both and try again.'
+const USE_GOOGLE = 'This account was created with Google. Use the "Continue with Google" button to log in.'
+const DEACTIVATED = 'This account has been deactivated. Ask the campus admin for help.'
 
 async function findByLogin(address) {
   const withSecrets = (filter) => User.findOne(filter).select('+passwordHash').populate('department')
   return (await withSecrets({ email: address })) ?? withSecrets({ collegeEmail: address })
 }
+
+// Students and faculty always choose a password unless they signed up with Google. An HOD who has not
+// opened their emailed link also has no hash, so the role is what tells the two apart.
+const isGoogleOnly = (user) => Boolean(user) && !user.passwordHash && (user.role === 'student' || user.role === 'faculty')
 
 router.post('/login', loginLimiter, async (req, res) => {
   const form = parse(loginSchema, req.body)
@@ -156,11 +207,9 @@ router.post('/login', loginLimiter, async (req, res) => {
 
   if (!(await passwordMatches(form.password, user?.passwordHash))) {
     await tries?.fail()
-    throw new HttpError(401, WRONG_LOGIN)
+    throw new HttpError(401, isGoogleOnly(user) ? USE_GOOGLE : WRONG_LOGIN)
   }
-  if (user.accountStatus === 'deactivated') {
-    throw new HttpError(403, 'This account has been deactivated. Ask the campus admin for help.')
-  }
+  if (user.accountStatus === 'deactivated') throw new HttpError(403, DEACTIVATED)
 
   if (isAdmin && config.admin.twoFactor) {
     // Not cleared yet: wrong codes keep counting towards the same five tries.
@@ -170,6 +219,21 @@ router.post('/login', loginLimiter, async (req, res) => {
     return res.json({ twoFactorRequired: true, challenge })
   }
   if (isAdmin) await clearAdminTries(user._id)
+  startSession(res, user)
+  return res.json({ user: accountView(user) })
+})
+
+// Logs in the person Google confirmed, or sends a newcomer on to sign up with that same address.
+router.post('/google', loginLimiter, async (req, res) => {
+  const { email: address, name } = await verifiedGoogleAccount(req.body?.credential)
+  const user = await findByLogin(address)
+  if (!user) {
+    return res.json({ needsSignup: true, signup: { email: address, name, token: createSignupToken({ email: address, name }) } })
+  }
+  if (user.role === 'campus_admin') {
+    throw new HttpError(403, 'The campus admin logs in with an email and password, not with Google.')
+  }
+  if (user.accountStatus === 'deactivated') throw new HttpError(403, DEACTIVATED)
   startSession(res, user)
   return res.json({ user: accountView(user) })
 })

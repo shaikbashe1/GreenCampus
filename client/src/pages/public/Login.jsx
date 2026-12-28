@@ -1,10 +1,21 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { GoogleButton } from '../../components/account/GoogleButton.jsx'
 import { focusFirstProblem } from '../../components/account/rules.js'
 import { Button, FormError, PageHeader, PasswordField, TextField } from '../../components/ui/index.js'
 import { api } from '../../lib/api.js'
 import { safeNext, useAuth } from '../../lib/auth.jsx'
+
+// Nothing to divide when the Google button is not set up, so it hides itself too.
+const GoogleDivider = () =>
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+    <div className="mb-5 flex items-center gap-3 text-sm text-muted">
+      <span className="h-px flex-1 bg-line" />
+      or
+      <span className="h-px flex-1 bg-line" />
+    </div>
+  ) : null
 
 // Shown only to the campus admin, when two-step login is switched on.
 function CodeStep({ challenge, onRestart }) {
@@ -64,12 +75,27 @@ function CodeStep({ challenge, onRestart }) {
 export default function Login() {
   const { setUser } = useAuth()
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const [values, setValues] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [challenge, setChallenge] = useState(null)
   const form = useRef(null)
   const next = safeNext(params.get('next'))
   const signUpLink = `/signup${next ? `?next=${encodeURIComponent(next)}` : ''}`
+
+  const withGoogle = useMutation({
+    mutationFn: (credential) => api('/auth/google', { method: 'POST', body: { credential } }),
+    onSuccess: (data) => {
+      // Nobody uses this address yet, so carry it to the sign-up form instead.
+      if (data.needsSignup) {
+        const query = new URLSearchParams({ google: data.signup.token })
+        if (next) query.set('next', next)
+        navigate(`/signup?${query}`)
+        return
+      }
+      setUser(data.user)
+    },
+  })
 
   const login = useMutation({
     mutationFn: () => api('/auth/login', { method: 'POST', body: { email: values.email.trim(), password: values.password } }),
@@ -119,6 +145,11 @@ export default function Login() {
       <PageHeader title="Log in">
         {next?.startsWith('/report') ? 'Log in to report a problem here.' : 'Students, faculty and HODs all log in here.'}
       </PageHeader>
+      <div className="mb-5 flex flex-col gap-5">
+        <GoogleButton onCredential={(credential) => withGoogle.mutate(credential)} />
+        <FormError>{withGoogle.error?.message}</FormError>
+      </div>
+      <GoogleDivider />
       <form ref={form} noValidate onSubmit={submit} className="flex flex-col gap-5">
         <TextField
           label="Email or college email"

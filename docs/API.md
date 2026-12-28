@@ -74,11 +74,23 @@ History actions: `reported supported verified category_changed remark started re
 | `POST /signup/faculty` **multipart** | `name, email, mobile, regNo, department (id), password`, files `photo`, `idCard` | 201 `{ user }` |
 | `PUT /application` **multipart** | Rejected person only. Same fields as sign-up without `password`; files optional | `{ user }` back to `pending_approval` |
 | `POST /login` | `{ email, password }` (email or college email) | `{ user }`, or `{ twoFactorRequired: true, challenge }` |
+| `POST /google` | `{ credential }` from Google Identity Services | `{ user }` when that address has an account, else `{ needsSignup: true, signup: { name, email, token } }` |
 | `POST /verify-code` | `{ challenge, code }` | `{ user }` |
 | `POST /logout` | | `{ ok: true }` |
+| `POST /check-id-card` **multipart** | `name`, `idNumber`, file `idCard` | `{ ok, reason, found: { college, name, idNumber }, checked }`. Reads the card without saving anything, so the sign-up screen can show the result before the account is made |
 | `POST /change-password` | `{ currentPassword, newPassword }` | `{ user }`. 10+ characters for the campus admin, 8+ for others |
 | `GET /set-password/:token` | | `{ name, email, department: Department\|null }`, 404 if used or expired |
 | `POST /set-password` | `{ token, password }` | `{ user }`, signed in |
+
+**Continue with Google.** `POST /google` verifies the credential with Google and uses only the address Google confirms. An existing
+account (matched on `email` or `collegeEmail`) is logged in exactly as the password login does, with the same cookie and the same rules
+for waiting, rejected and deactivated accounts. The campus admin is refused with 403 and must use the email and password. An address
+with no account gets `needsSignup`, and its 20-minute `token` goes to the sign-up form.
+
+Both sign-up routes accept an optional `googleToken` field. With it, `password` is not required and no password is stored, and the
+address comes from the token, so anything in the `email` field is ignored. An expired or invalid token gives 401 with
+`code: "GOOGLE_RESTART"`. Someone who signed up this way, and then tries the password form, is told to use Google instead.
+Without `GOOGLE_CLIENT_ID` on the server, `POST /google` answers 503 and the client hides the button.
 
 `GET /id-documents/:userId` returns the image itself. Only the owner, the reviewing HOD (students and faculty of their department) and the campus admin may open it. An HOD's own card is for the owner and the campus admin only. Anyone else gets 403.
 

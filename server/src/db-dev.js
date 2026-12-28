@@ -7,7 +7,13 @@ if (config.mongoUri) {
   setInterval(() => {}, 1 << 30)
 } else {
   console.log('Starting the local database. The first run downloads MongoDB (about 630 MB).')
-  const server = await startEmbeddedMongo()
+  let server
+  try {
+    server = await startEmbeddedMongo()
+  } catch (error) {
+    console.error(`\n${error.message}\n`)
+    process.exit(1)
+  }
   console.log(`Local database ready on port ${config.localMongo.port}. Data is kept in .data/db.`)
   const stop = async () => {
     await server.stop({ doCleanup: false })

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "client/dist",
+  "installCommand": "npm install",
+  "framework": null,
+  "github": { "silent": true },
+  "rewrites": [{ "source": "/((?!assets/|api/|uploads/|socket.io/).*)", "destination": "/index.html" }]
+}

@@ -1,4 +1,5 @@
 import { conflict, notFound } from '../lib/errors.js'
+import { withTransaction } from '../lib/transaction.js'
 import { Department, IdDocument, User } from '../models/index.js'
 import { departmentIdOf, isCampusAdmin } from './access.js'
 import { emailApproved, emailHodAssigned, emailRejected } from './accountEmails.js'
@@ -51,14 +52,20 @@ async function explainMissing(reviewer, id) {
 }
 
 export async function approveAccount(reviewer, id) {
-  const user = await User.findOneAndUpdate(
-    { _id: id, ...reviewScope(reviewer), accountStatus: 'pending_approval' },
-    { $set: { accountStatus: 'active', approvedBy: reviewer._id, approvedAt: new Date() }, $unset: { rejectReason: 1 } },
-    { returnDocument: 'after' },
-  ).populate('department')
+  // Approving and deleting the ID card are one change: an approved account must never keep its card.
+  const user = await withTransaction(async (session) => {
+    const approved = await User.findOneAndUpdate(
+      { _id: id, ...reviewScope(reviewer), accountStatus: 'pending_approval' },
+      { $set: { accountStatus: 'active', approvedBy: reviewer._id, approvedAt: new Date() }, $unset: { rejectReason: 1 } },
+      { returnDocument: 'after', session },
+    ).populate('department')
+    if (!approved) return null
+    await IdDocument.deleteOne({ user: approved._id }, { session })
+    return approved
+  })
   if (!user) return explainMissing(reviewer, id)
 
-  await IdDocument.deleteOne({ user: user._id })
+  // From here nothing can be rolled back, so it all happens after the change is saved.
   await audit(reviewer, 'Approved account', describePerson(user))
   await tell(user, {
     text:
@@ -71,6 +78,8 @@ export async function approveAccount(reviewer, id) {
   return user
 }
 
+// One document changes here, and a single update is already all-or-nothing, so this needs no transaction.
+// A rejected person keeps their ID card so they can correct their details and apply again.
 export async function rejectAccount(reviewer, id, reason) {
   const user = await User.findOneAndUpdate(
     { _id: id, ...reviewScope(reviewer), accountStatus: 'pending_approval' },
@@ -92,38 +101,52 @@ export async function rejectAccount(reviewer, id, reason) {
 // `current` is the HOD the campus admin agreed to replace, from confirmReplacement(). Nobody else is ever removed.
 export async function seatHod({ department, candidateId, promoted, current }) {
   const justChanged = () => conflict(`The HOD of ${department.code} has just changed. Refresh the page and try again.`)
-  let previous = null
-  if (current) {
-    previous = await User.findOneAndUpdate(
-      { _id: current._id, role: 'hod', department: department._id, accountStatus: 'active' },
-      { $set: { accountStatus: 'deactivated' }, $inc: { sessionVersion: 1 }, $unset: { passwordToken: 1 } },
-    )
-    if (!previous) throw justChanged()
-    disconnectUser(previous._id)
-  }
-  let hod
   try {
-    hod = await User.findOneAndUpdate(
-      promoted
-        ? { _id: candidateId, role: 'faculty', accountStatus: 'active', department: department._id }
-        : { _id: candidateId, role: 'hod' },
-      { $set: { role: 'hod', accountStatus: 'active' } },
-      { returnDocument: 'after' },
-    ).populate('department')
-    if (!hod) throw conflict('That person can no longer be made HOD. Refresh the page and try again.')
-    await Department.updateOne({ _id: department._id }, { $set: { hod: hod._id } })
+    const seated = await withTransaction(async (session) => {
+      let previous = null
+      if (current) {
+        previous = await User.findOneAndUpdate(
+          { _id: current._id, role: 'hod', department: department._id, accountStatus: 'active' },
+          { $set: { accountStatus: 'deactivated' }, $inc: { sessionVersion: 1 }, $unset: { passwordToken: 1 } },
+          { session },
+        )
+        if (!previous) throw justChanged()
+      }
+      let hod
+      try {
+        hod = await User.findOneAndUpdate(
+          promoted
+            ? { _id: candidateId, role: 'faculty', accountStatus: 'active', department: department._id }
+            : { _id: candidateId, role: 'hod' },
+          { $set: { role: 'hod', accountStatus: 'active' } },
+          { returnDocument: 'after', session },
+        ).populate('department')
+        if (!hod) throw conflict('That person can no longer be made HOD. Refresh the page and try again.')
+        await Department.updateOne({ _id: department._id }, { $set: { hod: hod._id } }, { session })
+      } catch (error) {
+        // With a transaction the database undoes this by itself. Without one, put the people back by hand.
+        if (!session) {
+          try {
+            // The new HOD has to step back first, because a department can hold only one active HOD.
+            if (hod) {
+              await User.updateOne({ _id: hod._id }, { $set: promoted ? { role: 'faculty' } : { accountStatus: 'deactivated' } })
+            }
+            if (previous) await User.updateOne({ _id: previous._id }, { $set: { accountStatus: 'active' } })
+          } catch (undoError) {
+            console.error(`[accounts] could not put back the HOD of ${department.code}`, undoError)
+          }
+        }
+        throw error
+      }
+      return { hod, previous }
+    })
+    // Only once the change is saved: an open session must not end for a change that never happened.
+    if (seated.previous) disconnectUser(seated.previous._id)
+    return seated
   } catch (error) {
-    try {
-      // The new HOD has to step back first, because a department can hold only one active HOD.
-      if (hod) await User.updateOne({ _id: hod._id }, { $set: promoted ? { role: 'faculty' } : { accountStatus: 'deactivated' } })
-      if (previous) await User.updateOne({ _id: previous._id }, { $set: { accountStatus: 'active' } })
-    } catch (undoError) {
-      console.error(`[accounts] could not put back the HOD of ${department.code}`, undoError)
-    }
     // Another assignment got there first. The unique index allows one active HOD per department.
     throw error?.code === 11000 ? justChanged() : error
   }
-  return { hod, previous }
 }
 
 export async function announceHod({ admin, department, hod, previous, promoted }) {

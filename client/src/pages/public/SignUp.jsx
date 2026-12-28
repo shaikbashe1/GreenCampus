@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { ApplicantFields } from '../../components/account/ApplicantFields.jsx'
 import { ApplicantPhotos } from '../../components/account/ApplicantPhotos.jsx'
+import { readSignupToken } from '../../components/account/GoogleButton.jsx'
 import { focusFirstProblem } from '../../components/account/rules.js'
 import { Steps } from '../../components/account/Steps.jsx'
 import { useApplicantForm } from '../../components/account/useApplicantForm.js'
@@ -26,14 +27,19 @@ const ROLES = [
   },
 ]
 
-const nextQuery = (params) => {
+// Keeps where they were heading, and any Google sign-up in progress, across these pages.
+const carryQuery = (params) => {
+  const keep = new URLSearchParams()
   const next = safeNext(params.get('next'))
-  return next ? `?next=${encodeURIComponent(next)}` : ''
+  if (next) keep.set('next', next)
+  if (params.get('google')) keep.set('google', params.get('google'))
+  const text = keep.toString()
+  return text ? `?${text}` : ''
 }
 
 function ChooseRole() {
   const [params] = useSearchParams()
-  const query = nextQuery(params)
+  const query = carryQuery(params)
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Sign up">
@@ -71,7 +77,13 @@ function SignUpForm({ role }) {
   const { setUser } = useAuth()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const details = useApplicantForm({ role, withPassword: true })
+  // Google has already proved this address, so there is no password step and the address cannot change.
+  const [google] = useState(() => (params.get('google') ? readSignupToken(params.get('google')) : null))
+  const details = useApplicantForm({
+    role,
+    withPassword: !google,
+    initial: google ? { name: google.name, email: google.email } : {},
+  })
   const [photo, setPhoto] = useState([])
   const [idCard, setIdCard] = useState([])
   const [photoErrors, setPhotoErrors] = useState({})
@@ -104,7 +116,12 @@ function SignUpForm({ role }) {
     mutationFn: () =>
       api(`/auth/signup/${role}`, {
         method: 'POST',
-        body: toFormData({ ...details.cleaned(), idCard: idCard[0], photo: student ? undefined : photo[0] }),
+        body: toFormData({
+          ...details.cleaned(),
+          googleToken: google?.token,
+          idCard: idCard[0],
+          photo: student ? undefined : photo[0],
+        }),
       }),
     onSuccess: ({ user }) => {
       toast('Account created')
@@ -140,17 +157,23 @@ function SignUpForm({ role }) {
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={student ? 'Sign up as a student' : 'Sign up as faculty'}>
-        <Link to={`/signup${nextQuery(params)}`} className="inline-flex min-h-11 items-center font-semibold text-brand underline">
+        <Link to={`/signup${carryQuery(params)}`} className="inline-flex min-h-11 items-center font-semibold text-brand underline">
           {student ? 'Not a student? Change this' : 'Not faculty? Change this'}
         </Link>
       </PageHeader>
+      {google ? (
+        <p className="mb-5 rounded-lg bg-leaf-tint px-4 py-3">
+          Continuing with Google as <span className="font-semibold break-all">{google.email}</span>. You will log in with Google, so
+          there is no password to choose.
+        </p>
+      ) : null}
       <Steps labels={['Your details', secondStep]} current={step} />
       <h2 ref={heading} tabIndex={-1} className="sr-only">
         Step {step} of 2: {step === 1 ? 'Your details' : secondStep}
       </h2>
       <form ref={form} noValidate onSubmit={submit} className="flex flex-col gap-6">
         {step === 1 ? (
-          <ApplicantFields role={role} form={details} withPassword />
+          <ApplicantFields role={role} form={details} withPassword={!google} lockedEmail={Boolean(google)} />
         ) : (
           <ApplicantPhotos
             role={role}
@@ -167,7 +190,16 @@ function SignUpForm({ role }) {
             }}
           />
         )}
-        <FormError>{create.error?.message}</FormError>
+        {create.error?.code === 'GOOGLE_RESTART' ? (
+          <FormError>
+            {create.error.message}{' '}
+            <Link to="/login" className="font-semibold underline">
+              Go back to the login page
+            </Link>
+          </FormError>
+        ) : (
+          <FormError>{create.error?.message}</FormError>
+        )}
         <div className="flex flex-wrap gap-3">
           {step === 1 ? (
             <Button type="submit" className="max-sm:w-full">
@@ -193,7 +225,7 @@ export default function SignUp() {
   const { role } = useParams()
   const [params] = useSearchParams()
   if (!role) return <ChooseRole />
-  if (!ROLES.some((item) => item.role === role)) return <Navigate to={`/signup${nextQuery(params)}`} replace />
+  if (!ROLES.some((item) => item.role === role)) return <Navigate to={`/signup${carryQuery(params)}`} replace />
   // The key gives each role its own fresh form.
   return <SignUpForm key={role} role={role} />
 }

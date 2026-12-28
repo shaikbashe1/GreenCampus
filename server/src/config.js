@@ -73,6 +73,9 @@ export const config = {
     pendingEmail: env('SEED_PENDING_EMAIL', 'pending@example.com').toLowerCase(),
   },
 
+  // From the Google Cloud console. Without it, "Continue with Google" is hidden and its route is refused.
+  google: { clientId: env('GOOGLE_CLIENT_ID') },
+
   smtp: {
     host: env('SMTP_HOST'),
     port: number('SMTP_PORT', 587),
@@ -86,6 +89,14 @@ export const config = {
     cloudName: env('CLOUDINARY_CLOUD_NAME'),
     apiKey: env('CLOUDINARY_API_KEY'),
     apiSecret: env('CLOUDINARY_API_SECRET'),
+  },
+
+  // Reads uploaded ID cards. Without a Gemini key it falls back to local reading, which needs no account.
+  // Off during tests so they stay fast; one test switches it on.
+  idCardCheck: env('ID_CARD_CHECK', isTest ? 'off' : 'on').toLowerCase() !== 'off',
+  gemini: {
+    apiKey: env('GEMINI_API_KEY'),
+    model: env('GEMINI_MODEL', 'gemini-2.5-flash'),
   },
 
   securityPhone: env('SECURITY_PHONE'),

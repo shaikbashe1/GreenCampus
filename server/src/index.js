@@ -5,6 +5,7 @@ import { config } from './config.js'
 import { connectDb, disconnectDb } from './db.js'
 import { startJobs } from './jobs/index.js'
 import { User } from './models/index.js'
+import { closeIdCardCheck } from './services/idCardCheck.js'
 import { attachRealtime } from './services/realtime.js'
 
 await connectDb({ waitForLocal: process.argv.includes('--wait-for-db') })
@@ -49,6 +50,7 @@ async function stop() {
   stopping = true
   stopJobs()
   server.close()
+  await closeIdCardCheck().catch(() => {})
   await disconnectDb().catch(() => {})
   process.exit(0)
 }

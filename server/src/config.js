@@ -36,6 +36,22 @@ function jwtSecret() {
   return readFileSync(file, 'utf8').trim()
 }
 
+// A Gmail address with an app password is enough: the rest follows from it.
+function smtpSettings() {
+  const user = env('SMTP_USER')
+  const gmail = /@gmail\.com$/i.test(user) && env('SMTP_HOST', 'smtp.gmail.com') === 'smtp.gmail.com'
+  const from = env('SMTP_FROM', 'GreenCampus <no-reply@example.com>')
+  return {
+    host: gmail ? 'smtp.gmail.com' : env('SMTP_HOST'),
+    port: gmail ? 587 : number('SMTP_PORT', 587),
+    user,
+    // Google shows app passwords in groups of four. The spaces are not part of the password.
+    pass: gmail ? env('SMTP_PASS').replace(/\s+/g, '') : env('SMTP_PASS'),
+    from: gmail && from.includes('@example.com') ? `GreenCampus <${user}>` : from,
+    redirectTo: env('EMAIL_REDIRECT_TO'),
+  }
+}
+
 export const config = {
   isTest,
   isProduction,
@@ -84,14 +100,7 @@ export const config = {
   // From the Google Cloud console. Without it, "Continue with Google" is hidden and its route is refused.
   google: { clientId: env('GOOGLE_CLIENT_ID') },
 
-  smtp: {
-    host: env('SMTP_HOST'),
-    port: number('SMTP_PORT', 587),
-    user: env('SMTP_USER'),
-    pass: env('SMTP_PASS'),
-    from: env('SMTP_FROM', 'GreenCampus <no-reply@example.com>'),
-    redirectTo: env('EMAIL_REDIRECT_TO'),
-  },
+  smtp: smtpSettings(),
 
   cloudinary: {
     cloudName: env('CLOUDINARY_CLOUD_NAME'),

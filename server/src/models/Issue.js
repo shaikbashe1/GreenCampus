@@ -58,7 +58,7 @@ const issueSchema = new Schema(
       type: new Schema(
         {
           by: userRef,
-          kind: { type: String, enum: ['duplicate', 'spam'], required: true },
+          kind: { type: String, enum: ['duplicate', 'spam', 'cancelled'], required: true },
           reason: { type: String, required: true },
           at: { type: Date, default: Date.now },
         },

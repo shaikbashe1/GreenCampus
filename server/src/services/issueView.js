@@ -123,6 +123,7 @@ export function detailView(issue, viewer) {
       // Finished work stays on record for the HOD. The campus admin can still take down abuse.
       hide: manages && (open || isCampusAdmin(viewer)),
       move: isCampusAdmin(viewer) && open,
+      cancel: summary.isMine && issue.status === 'pending',
       confirm: summary.needsCheck,
       reopen: summary.needsCheck,
     },

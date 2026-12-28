@@ -6,7 +6,7 @@ import { departmentView } from './userView.js'
 
 export const DAY = 24 * 60 * 60 * 1000
 export const HOUR = 60 * 60 * 1000
-const TREND_DAYS = 30
+export const TREND_RANGES = [7, 30, 90]
 
 export const SDG_NAMES = {
   6: 'Clean water and sanitation',
@@ -76,10 +76,10 @@ const perDay = (match, field) =>
     },
   ])
 
-export async function getDashboard(user, { now = new Date() } = {}) {
+export async function getDashboard(user, { now = new Date(), days = 30 } = {}) {
   const scope = analyticsScope(user)
   // One day more than the chart shows. Days outside the chart are dropped when the days are matched up.
-  const since = new Date(now.getTime() - (TREND_DAYS + 1) * DAY)
+  const since = new Date(now.getTime() - (days + 1) * DAY)
 
   const [groups, reportedRows, resolvedRows, departments, mineRows] = await Promise.all([
     Issue.aggregate([
@@ -145,7 +145,7 @@ export async function getDashboard(user, { now = new Date() } = {}) {
       in_progress,
       resolved: done,
     })),
-    trend: lastDays(TREND_DAYS, now).map((date) => ({
+    trend: lastDays(days, now).map((date) => ({
       date,
       reported: reported.get(date) ?? 0,
       resolved: resolved.get(date) ?? 0,

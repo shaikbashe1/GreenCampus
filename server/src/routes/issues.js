@@ -9,6 +9,7 @@ import { writeIssuesCsv } from '../services/issueCsv.js'
 import { buildIssueFilter, pagingFrom, scopeFor, sortFor } from '../services/issueFilters.js'
 import {
   addRemark,
+  cancelIssue,
   confirmFix,
   findIssue,
   hideIssue,
@@ -118,6 +119,11 @@ router.post('/:id/remarks', requireStaff, respond((req) => addRemark(req.params.
 router.post('/:id/move', requireStaff, respond((req) => moveIssue(req.params.id, req.user, req.body)))
 router.post('/:id/hide', requireStaff, async (req, res) => {
   await hideIssue(req.params.id, req.user, req.body)
+  res.json({ ok: true })
+})
+
+router.post('/:id/cancel', requireActive, async (req, res) => {
+  await cancelIssue(req.params.id, req.user)
   res.json({ ok: true })
 })
 

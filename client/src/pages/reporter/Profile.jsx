@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, LogOut } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BadgeProgress } from '../../components/issues/BadgeProgress.jsx'
-import { Avatar, Button, ButtonLink, ErrorState, PageHeader, SkeletonList } from '../../components/ui/index.js'
-import { api } from '../../lib/api.js'
+import { Avatar, Button, ButtonLink, ErrorState, FormError, PageHeader, PhotoInput, SkeletonList, TextField, useToast } from '../../components/ui/index.js'
+import { api, toFormData } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
 import { ROLE_LABELS } from '../../lib/constants.js'
 
@@ -38,6 +39,8 @@ export default function Profile() {
         <p className="mt-2 text-sm text-muted">Your numbers are shown only to you, your HOD and the campus admin.</p>
       </section>
 
+      <EditProfile user={user} />
+
       <section>
         <h2 className="mb-3 text-xl">Your badges</h2>
         {badges.isPending ? (
@@ -65,5 +68,44 @@ export default function Profile() {
         </Button>
       </div>
     </div>
+  )
+}
+
+function EditProfile({ user }) {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const [mobile, setMobile] = useState(user.mobile ?? '')
+  const [photo, setPhoto] = useState([])
+  const changed = mobile.trim() !== (user.mobile ?? '') || photo.length > 0
+  const save = useMutation({
+    mutationFn: () =>
+      api('/auth/profile', {
+        method: 'PATCH',
+        body: toFormData({ mobile: mobile.trim() === (user.mobile ?? '') ? '' : mobile.trim(), photo }),
+      }),
+    onSuccess: async () => {
+      // Refetches the signed-in account, so the new photo shows everywhere.
+      await queryClient.invalidateQueries()
+      setPhoto([])
+      toast('Profile saved')
+    },
+  })
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (changed && !save.isPending) save.mutate()
+      }}
+    >
+      <h2 className="text-xl">Edit your profile</h2>
+      <TextField label="Mobile number" type="tel" inputMode="numeric" value={mobile} onChange={(event) => setMobile(event.target.value)} error={save.error?.fields.mobile} />
+      <PhotoInput label="New photo (optional)" camera="user" value={photo} onChange={setPhoto} error={save.error?.fields.photo} />
+      <FormError>{save.error?.message}</FormError>
+      <Button type="submit" busy={save.isPending} disabled={!changed} className="self-start">
+        Save profile
+      </Button>
+    </form>
   )
 }

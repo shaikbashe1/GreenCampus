@@ -36,7 +36,7 @@ export default function ReporterLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <SkipLink />
-      <header className="sticky top-0 z-30 border-b border-line bg-surface text-brand">
+      <header className="print:hidden sticky top-0 z-30 border-b border-line bg-surface text-brand">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2">
           <Link to="/home" className="inline-flex min-h-11 items-center rounded-lg" aria-label="GreenCampus home">
             <Logo />
@@ -71,7 +71,7 @@ export default function ReporterLayout() {
 
       <PageArea className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 lg:pb-12" />
 
-      <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface lg:hidden">
+      <nav aria-label="Main" className="print:hidden pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface lg:hidden">
         <div className="mx-auto grid max-w-xl grid-cols-[1fr_1fr_5rem_1fr_1fr] items-end px-1 py-1">
           {PHONE_LEFT.map((item) => (
             <PhoneTab key={item.to} {...item} />

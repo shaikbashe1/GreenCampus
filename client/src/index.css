@@ -218,3 +218,9 @@
 @keyframes gc-ping { from { opacity: 1; transform: scale(0.4); } to { opacity: 0; transform: scale(2); } }
 @keyframes gc-slide { from { opacity: 0; transform: translateY(16px); } }
 @media (prefers-reduced-motion: reduce) { .map-pin, .map-ping, .map-popup, .map-entry { animation: none; } }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

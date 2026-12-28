@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check, CircleX, SearchX } from 'lucide-react'
+import { ArrowLeft, Check, CircleX, SearchX, Share2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { BeforeAfter } from '../../components/issues/BeforeAfter.jsx'
 import { IssuePhotos } from '../../components/issues/IssuePhotos.jsx'
 import { IssueTimeline } from '../../components/issues/IssueTimeline.jsx'
@@ -63,7 +63,7 @@ export default function IssuePage() {
         <ArrowLeft size={20} aria-hidden="true" />
         {issue.isMine ? 'My reports' : 'All issues'}
       </Link>
-      <PageHeader title={categoryOf(issue.category).label}>
+      <PageHeader title={categoryOf(issue.category).label} actions={<Actions issue={issue} />}>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
           <span>{issue.code}</span>
           <StatusBadge status={issue.status} />
@@ -97,6 +97,44 @@ export default function IssuePage() {
         </div>
       </div>
     </article>
+  )
+}
+
+function Actions({ issue }) {
+  const toast = useToast()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [asking, setAsking] = useState(false)
+  const cancel = useMutation({
+    mutationFn: () => api(`/issues/${issue.id}/cancel`, { method: 'POST' }),
+    onSuccess: () => {
+      toast('Report cancelled')
+      navigate('/my-reports')
+      for (const key of ['issues', 'map', 'dashboard', 'leaderboard']) queryClient.invalidateQueries({ queryKey: [key] })
+    },
+  })
+  const share = async () => {
+    const url = `${window.location.origin}/issues/${issue.id}`
+    try {
+      if (navigator.share) return await navigator.share({ title: `GreenCampus ${issue.code}`, url })
+      await navigator.clipboard.writeText(url)
+      toast('Link copied')
+    } catch (error) {
+      if (error.name !== 'AbortError') toast(`Copy this link: ${url}`)
+    }
+  }
+  return (
+    <>
+      <Button variant="secondary" icon={Share2} onClick={share}>
+        Share issue
+      </Button>
+      {issue.can.cancel ? (
+        <Button variant="secondary" icon={Trash2} busy={cancel.isPending} onClick={() => (asking ? cancel.mutate() : setAsking(true))}>
+          {asking ? 'Tap again to cancel' : 'Cancel report'}
+        </Button>
+      ) : null}
+      <FormError>{cancel.error?.message}</FormError>
+    </>
   )
 }
 

@@ -1,8 +1,8 @@
 import { Router } from 'express'
 import { config } from '../config.js'
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js'
-import { email, parse, password, z } from '../lib/validate.js'
-import { requireAuth } from '../middleware/auth.js'
+import { email, mobile, parse, password, z } from '../lib/validate.js'
+import { requireActive, requireAuth } from '../middleware/auth.js'
 import { forgotLimiter, loginLimiter, signupLimiter, tokenLimiter } from '../middleware/limits.js'
 import { uploadFields } from '../middleware/upload.js'
 import { IdDocument, User } from '../models/index.js'
@@ -178,6 +178,35 @@ router.put('/application', requireAuth, uploadFields({ photo: 1, idCard: 1 }), a
     text: `${describePerson(user)} corrected their details and is waiting for approval.`,
     link: '/manage/approvals',
   })
+  emitChanged('people')
+  res.json({ user: accountView(user) })
+})
+
+// An approved person changes their own mobile number or photo. Name and ID numbers were checked against the card, so they stay.
+router.patch('/profile', requireActive, uploadFields({ photo: 1 }), async (req, res) => {
+  const { user: me } = req
+  const form = parse(z.object({ mobile: mobile.optional() }), req.body)
+  const photo = req.files.photo?.[0]
+  if (!form.mobile && !photo) throw badRequest('Change your mobile number or choose a new photo.')
+  if (form.mobile) await refuseDuplicates(form, { exceptId: me._id })
+
+  const photoUrl = photo ? await savePhoto(photo.buffer, PROFILE_PHOTO) : null
+  let user
+  try {
+    user = await User.findOneAndUpdate(
+      { _id: me._id, accountStatus: 'active' },
+      { $set: { ...form, ...(photoUrl ? { photo: photoUrl } : {}) } },
+      { returnDocument: 'after' },
+    ).populate('department')
+  } catch (error) {
+    await removePhotos(photoUrl)
+    throw error
+  }
+  if (!user) {
+    await removePhotos(photoUrl)
+    throw conflict('Your account has just changed. Log in again.')
+  }
+  if (photoUrl) await removePhotos(me.photo)
   emitChanged('people')
   res.json({ user: accountView(user) })
 })

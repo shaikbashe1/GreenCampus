@@ -135,6 +135,7 @@ const ROUTES = {
   // These must work before approval, and while a new password is still needed.
   'PUT /api/auth/application': { who: SIGNED_IN },
   'POST /api/auth/change-password': { who: SIGNED_IN, ok: 400 },
+  'PATCH /api/auth/profile': { who: APPROVED, ok: 400 },
   'GET /api/notifications': { who: SIGNED_IN, ok: 200 },
   'POST /api/notifications/read': { who: SIGNED_IN, ok: 200 },
 
@@ -203,6 +204,7 @@ const ROUTES = {
   'POST /api/issues/:id/remarks': { who: RUN_ISSUE, ok: 200, make: issue(), json: { note: 'Parts are ordered' } },
   'POST /api/issues/:id/hide': { who: RUN_ISSUE, ok: 200, make: issue(), json: { kind: 'spam', reason: 'Not a real issue' } },
   'POST /api/issues/:id/move': { who: MOVE_ISSUE, ok: 200, make: issue(), json: () => ({ location: String(world.farPlace._id) }) },
+  'POST /api/issues/:id/cancel': { who: OWNER_ONLY, ok: 200, make: issue() },
   'POST /api/issues/:id/confirm': { who: OWNER_ONLY, ok: 200, make: resolved, json: { stars: 4 } },
   'POST /api/issues/:id/reopen': { who: OWNER_ONLY, ok: 200, make: resolved, form: { reason: 'Still leaking' } },
 }

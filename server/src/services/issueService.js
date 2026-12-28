@@ -375,6 +375,26 @@ export async function hideIssue(ref, user, body) {
   })
 }
 
+// The reporter takes back their own report, only before anyone has started work on it.
+export async function cancelIssue(ref, user) {
+  const issue = await findIssue(ref, user)
+  if (!sameId(issue.reporter, user)) throw forbidden('Only the person who reported this can cancel it.')
+  const explain = () => conflict('Work has already started, so this report can no longer be cancelled.')
+  if (issue.status !== 'pending') throw explain()
+  const now = new Date()
+  await change(
+    issue,
+    user,
+    { status: 'pending', reporter: user._id },
+    {
+      $set: { hidden: { by: user._id, kind: 'cancelled', reason: 'Cancelled by the reporter', at: now } },
+      $push: { history: entry(user, 'hidden', { note: 'Cancelled by the reporter', at: now }) },
+    },
+    { explain },
+  )
+  await closeTasks(issue._id)
+}
+
 const moveSchema = z.object({ location: objectId('Choose the correct place.'), note: optionalText(300) })
 
 export async function moveIssue(ref, user, body) {

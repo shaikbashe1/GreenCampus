@@ -1,11 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ClipboardList } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, toQuery } from '../../lib/api.js'
 import { STATUSES, categoryOf } from '../../lib/constants.js'
 import { formatHours, percent, plural } from '../../lib/format.js'
 import { CampusMap } from '../CampusMap.jsx'
-import { CategoryLabel, EmptyState, ErrorState, Skeleton, SkeletonList, StarRating } from '../ui/index.js'
+import { Button, CategoryLabel, EmptyState, ErrorState, Skeleton, SkeletonList, StarRating } from '../ui/index.js'
 import { STATUS_COLORS, Section } from './parts.jsx'
 import { StatusBars } from './StatusBars.jsx'
 import { TrendChart } from './TrendChart.jsx'
@@ -94,7 +95,12 @@ const DashboardSkeleton = () => (
 
 // The whole dashboard. listPath is the page that opens when someone clicks a number, bar or map block.
 export function DashboardView({ listPath }) {
-  const { data, error, isPending, refetch } = useQuery({ queryKey: ['dashboard'], queryFn: () => api('/dashboard') })
+  const [days, setDays] = useState(30)
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey: ['dashboard', days],
+    queryFn: () => api(`/dashboard?days=${days}`),
+    placeholderData: keepPreviousData,
+  })
   const campus = data?.scope === 'campus'
   const map = useQuery({ queryKey: ['map'], queryFn: () => api('/public/map'), enabled: campus })
 
@@ -186,7 +192,14 @@ export function DashboardView({ listPath }) {
             />
           </Section>
         ) : null}
-        <Section title="Last 30 days">
+        <Section title={`Last ${days} days`}>
+          <div className="mb-3 flex flex-wrap gap-2 print:hidden">
+            {[7, 30, 90].map((range) => (
+              <Button key={range} variant={days === range ? 'primary' : 'secondary'} aria-pressed={days === range} onClick={() => setDays(range)}>
+                {range} days
+              </Button>
+            ))}
+          </div>
           <TrendChart trend={data.trend} hrefForDay={(day) => list({ from: day, to: day })} />
         </Section>
       </div>

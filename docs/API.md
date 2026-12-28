@@ -50,7 +50,7 @@ IssueDetail = IssueSummary + {
                        // rollNo, regNo and mobile are null for an HOD when the reporter is from another department
   history: [{ id, action, note, photo, at, who }],
                        // who: "You", a staff name, or "A student" / "A faculty member" / "The reporter" / "GreenCampus"
-  can: { support, verify, start, resolve, setCategory, remark, hide, move, confirm, reopen }
+  can: { support, verify, start, resolve, setCategory, remark, hide, move, cancel, confirm, reopen }
 }
 ```
 
@@ -80,6 +80,7 @@ History actions: `reported supported verified category_changed remark started re
 | `POST /check-id-card` **multipart** | `name`, `idNumber`, file `idCard` | `{ ok, reason, found: { college, name, idNumber }, checked }`. Reads the card without saving anything, so the sign-up screen can show the result before the account is made |
 | `POST /change-password` | `{ currentPassword, newPassword }` | `{ user }`. 10+ characters for the campus admin, 8+ for others |
 | `POST /forgot-password` | `{ email }` (email or college email) | `{ ok: true }` always. Emails a 24-hour link to the account's main email. Nothing is sent for the campus admin, a deactivated account, or within 2 minutes of the last link. 5 tries per 15 minutes |
+| `PATCH /profile` **multipart** (active) | `mobile?`, file `photo?` (at least one) | `{ user }`. Name, roll and registration numbers cannot be changed |
 | `GET /set-password/:token` | | `{ name, email, department: Department\|null }`, 404 if used or expired |
 | `POST /set-password` | `{ token, password }` | `{ user }`, signed in |
 
@@ -149,6 +150,7 @@ Students and faculty can read every issue on campus. An HOD can read and change 
 | `POST /:id/remarks` (HOD, campus admin) | `{ note }` | `{ issue }` |
 | `POST /:id/hide` (HOD, campus admin) | `{ kind: "duplicate"\|"spam", reason }` | `{ ok: true }`. Once resolved, only the campus admin can |
 | `POST /:id/move` (campus admin) | `{ location (id), note? }` | `{ issue }`. The location decides the new department |
+| `POST /:id/cancel` (reporter) | | `{ ok: true }`. Only while pending. The report leaves every list and count |
 | `POST /:id/confirm` (reporter) | `{ stars: 1-5, comment? }` | `{ issue }` |
 | `POST /:id/reopen` **multipart** (reporter) | `reason`, file `photo?` | `{ issue }` resolved to in_progress |
 
@@ -158,14 +160,14 @@ Students and faculty can read every issue on campus. An HOD can read and change 
 
 ## Dashboard and engagement (approved accounts)
 
-`GET /dashboard` returns the following. An HOD gets their department only; everyone else gets the campus.
+`GET /dashboard?days=7|30|90` (default 30, sets the length of `trend`) returns the following. An HOD gets their department only; everyone else gets the campus.
 
 ```ts
 { scope: "campus" | "department", department: Department|null,
   totals: { total, pending, in_progress, resolved, overdue },
   byCategory: [{ category, total, pending, in_progress, resolved }],       // always all five
   byDepartment: [{ department: Department, total, pending, in_progress, resolved }],
-  trend: [{ date: "2026-12-01", reported, resolved }],                      // 30 days, campus time, no gaps
+  trend: [{ date: "2026-12-01", reported, resolved }],                      // `days` days, campus time, no gaps
   averageResolutionHours: number|null,
   averageRating: { stars, count } | null,
   ratings: [{ department: Department, stars, count }],

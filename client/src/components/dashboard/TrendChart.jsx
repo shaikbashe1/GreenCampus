@@ -20,7 +20,7 @@ export function TrendChart({ trend, hrefForDay }) {
   return (
     <div>
       <p className="mb-3 text-muted">
-        {plural(reported, 'issue')} reported and {resolved} resolved in the last 30 days.
+        {plural(reported, 'issue')} reported and {resolved} resolved in the last {trend.length} days.
       </p>
       <ul className="mb-3 flex flex-wrap gap-x-5 text-sm">
         <li className="flex items-center gap-2">

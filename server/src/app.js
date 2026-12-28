@@ -8,6 +8,7 @@ import mongoose from 'mongoose'
 import { config } from './config.js'
 import { loadUser, requireAuth } from './middleware/auth.js'
 import { apiNotFound, errorHandler } from './middleware/errors.js'
+import { overdueSweep } from './jobs/index.js'
 import { apiLimiter } from './middleware/limits.js'
 import accountRoutes from './routes/auth.js'
 import adminRoutes from './routes/admin.js'
@@ -56,6 +57,14 @@ export function createApp() {
     const ok = mongoose.connection.readyState === mongoose.ConnectionStates.connected
     res.status(ok ? 200 : 503).json({ ok, name: 'GreenCampus', time: new Date().toISOString() })
   })
+
+  // No long-lived process here, so the overdue check rides along with ordinary requests.
+  if (config.serverless) {
+    app.use('/api', (req, res, next) => {
+      overdueSweep()
+      next()
+    })
+  }
 
   app.use('/api', loadUser, apiLimiter)
   app.use('/api', (req, res, next) => {

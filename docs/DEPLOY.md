@@ -116,7 +116,7 @@ git push -u origin main
 | Region | Singapore is closest to India |
 | Branch | `main` |
 | Runtime | Node |
-| Build command | `npm install && npm run build` |
+| Build command | `npm install --include=dev && npm run build` |
 | Start command | `npm start` |
 | Instance type | Free |
 

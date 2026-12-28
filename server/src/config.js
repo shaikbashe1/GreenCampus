@@ -53,7 +53,9 @@ export const config = {
   // Render provides RENDER_EXTERNAL_URL, so a fresh deployment has working links without extra setup.
   publicUrl: env('PUBLIC_URL', env('RENDER_EXTERNAL_URL', 'http://localhost:5173')).replace(/\/+$/, ''),
   timezone: env('TIMEZONE', 'Asia/Kolkata'),
-  trustProxy: flag('TRUST_PROXY') || Boolean(env('RENDER')),
+  trustProxy: flag('TRUST_PROXY') || Boolean(env('RENDER')) || Boolean(env('VERCEL')),
+  // A serverless host runs no long-lived process, so live updates and the minute job work differently.
+  serverless: Boolean(env('VERCEL')) || flag('SERVERLESS'),
   seedOnStart: flag('SEED_ON_START'),
 
   admin: {

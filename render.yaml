@@ -11,7 +11,9 @@ services:
     region: singapore
     branch: main
     # Builds the website too. After this, the one Express server serves both the API and the site.
-    buildCommand: npm install && npm run build
+    # --include=dev matters: NODE_ENV is production here, and npm would otherwise skip the build
+    # tools (Vite and Tailwind live in devDependencies), so the website would never be built.
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     # Render calls this after each deployment and restarts the service if it fails.
     # The endpoint answers 503 while the database is unreachable, which is what we want it to notice.

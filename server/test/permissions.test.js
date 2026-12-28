@@ -173,6 +173,7 @@ const ROUTES = {
   'POST /api/tasks/:token/decline': { who: OPEN, ok: 404, make: () => ({ token: 'nope' }) },
   'POST /api/tasks/:token/start': { who: OPEN, ok: 404, make: () => ({ token: 'nope' }) },
   'POST /api/tasks/:token/submit': { who: OPEN, ok: 404, make: () => ({ token: 'nope' }) },
+  'POST /api/assistant': { who: OPEN, ok: 400 },
   'GET /api/workers': { who: STAFF, ok: 200 },
   'POST /api/workers': { who: ADMIN, ok: 400 },
   'PATCH /api/workers/:id': { who: ADMIN, ok: 404, make: () => ({ id: '0'.repeat(24) }) },

@@ -4,7 +4,7 @@ import { Logo } from '../components/Logo.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { PageArea, SkipLink } from './shared.jsx'
 
-const LINK = 'inline-flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-leaf-tint'
+const LINK = 'inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 sm:px-3 font-semibold hover:bg-leaf-tint'
 
 export default function PublicLayout() {
   const { user } = useAuth()
@@ -21,6 +21,9 @@ export default function PublicLayout() {
             <AccountMenu />
           ) : (
             <nav aria-label="Main" className="flex items-center">
+              <Link to="/guide" className={LINK}>
+                Guide
+              </Link>
               <Link to="/tips" className={`${LINK} max-sm:hidden`}>
                 Tips
               </Link>

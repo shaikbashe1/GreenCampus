@@ -1,5 +1,6 @@
 import { Component, lazy } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router'
+import { Assistant } from './components/assistant/Assistant.jsx'
 import { Logo } from './components/Logo.jsx'
 import { ErrorState, SkeletonList } from './components/ui/index.js'
 import PublicLayout from './layouts/PublicLayout.jsx'
@@ -25,6 +26,7 @@ const IssuePage = lazy(() => import('./pages/reporter/IssuePage.jsx'))
 const Rankings = lazy(() => import('./pages/reporter/Rankings.jsx'))
 const Profile = lazy(() => import('./pages/reporter/Profile.jsx'))
 
+const Guide = lazy(() => import('./pages/shared/Guide.jsx'))
 const Tips = lazy(() => import('./pages/shared/Tips.jsx'))
 const DashboardPage = lazy(() => import('./pages/shared/DashboardPage.jsx'))
 
@@ -131,6 +133,7 @@ export default function App() {
 
         <Route element={<LayoutForRole />}>
           <Route path="/tips" element={<Tips />} />
+          <Route path="/guide" element={<Guide />} />
           <Route element={<Guard />}>
             <Route path="/rankings" element={<Rankings />} />
             <Route
@@ -179,6 +182,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      <Assistant />
     </ErrorBoundary>
   )
 }

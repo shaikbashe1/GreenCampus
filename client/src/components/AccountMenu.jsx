@@ -1,4 +1,4 @@
-import { KeyRound, LogOut, Moon, Sun, UserRound } from 'lucide-react'
+import { BookOpen, KeyRound, LogOut, Moon, Sun, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../lib/auth.jsx'
 import { ROLE_LABELS, isReporter } from '../lib/constants.js'
@@ -40,6 +40,10 @@ export function AccountMenu() {
                 Your profile
               </Link>
             ) : null}
+            <Link to="/guide" onClick={close} className={ITEM}>
+              <BookOpen size={20} aria-hidden="true" />
+              User guide
+            </Link>
             <button type="button" onClick={toggle} className={ITEM}>
               <ThemeIcon size={20} aria-hidden="true" />
               {theme === 'dark' ? 'Use light mode' : 'Use dark mode'}

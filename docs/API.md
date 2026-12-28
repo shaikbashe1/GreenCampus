@@ -211,3 +211,7 @@ Socket.IO on the same address. `changed` `{ topic: "issues"|"people" }` and `not
 | `POST /tasks/:token/accept`, `/start`, `/decline` `{ reason }`, `/submit` **multipart** `remark`, `photos` | the private link | | `{ task }` |
 
 `trade`: `plumber electrician cleaner gardener general`. Task `state`: `sent accepted started submitted approved declined cancelled`.
+
+## Help assistant
+
+`POST /assistant` (no login) `{ message, lang: "en"|"te" }` returns `{ reply, link, source: "ai"|"guide" }`. `ai` needs `GEMINI_API_KEY`; otherwise the built-in guide answers.

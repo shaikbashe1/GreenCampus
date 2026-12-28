@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Building2,
   ChartColumn,
   Download,
@@ -30,6 +31,7 @@ const WORK = [
   { to: '/manage/insights', label: 'Insights', icon: Sparkles },
   { to: '/manage/approvals', label: 'Approvals', icon: UserCheck, counted: true },
   { to: '/tips', label: 'Tips', icon: Lightbulb },
+  { to: '/guide', label: 'User guide', icon: BookOpen },
 ]
 const SETUP = [
   { to: '/manage/departments', label: 'Departments', icon: Building2 },

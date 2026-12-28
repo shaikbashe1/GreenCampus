@@ -25,6 +25,8 @@ export const loginLimiter = limiter({
 })
 // High enough for an enrolment day, when a whole year signs up from one address.
 export const signupLimiter = limiter({ windowMs: 60 * 60 * 1000, limit: 1500 })
+// Keeps the free AI allowance from being used up by one person.
+export const assistantLimiter = limiter({ windowMs: 10 * 60 * 1000, limit: 60 })
 export const tokenLimiter = limiter({ windowMs: 15 * 60 * 1000, limit: 60 })
 export const reportLimiter = limiter({
   windowMs: 60 * 60 * 1000,

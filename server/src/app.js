@@ -10,6 +10,7 @@ import { loadUser, requireAuth } from './middleware/auth.js'
 import { apiNotFound, errorHandler } from './middleware/errors.js'
 import { overdueSweep } from './jobs/index.js'
 import { apiLimiter } from './middleware/limits.js'
+import assistantRoutes from './routes/assistant.js'
 import accountRoutes from './routes/auth.js'
 import adminRoutes from './routes/admin.js'
 import analyticsRoutes from './routes/analytics.js'
@@ -74,6 +75,7 @@ export function createApp() {
     next()
   })
   app.use('/api/public', publicRoutes)
+  app.use('/api/assistant', assistantRoutes)
   app.use('/api/auth', accountRoutes)
   app.use('/api/id-documents', idDocumentRoutes)
   app.use('/api/approvals', approvalRoutes)

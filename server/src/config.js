@@ -53,7 +53,11 @@ export const config = {
 
   jwtSecret: jwtSecret(),
   // Render provides RENDER_EXTERNAL_URL, so a fresh deployment has working links without extra setup.
-  publicUrl: env('PUBLIC_URL', env('RENDER_EXTERNAL_URL', 'http://localhost:5173')).replace(/\/+$/, ''),
+  publicUrl: env(
+    'PUBLIC_URL',
+    // Vercel gives its live address without the "https://".
+    env('RENDER_EXTERNAL_URL', env('VERCEL_PROJECT_PRODUCTION_URL') ? `https://${env('VERCEL_PROJECT_PRODUCTION_URL')}` : 'http://localhost:5173'),
+  ).replace(/\/+$/, ''),
   timezone: env('TIMEZONE', 'Asia/Kolkata'),
   trustProxy: flag('TRUST_PROXY') || Boolean(env('RENDER')) || Boolean(env('VERCEL')),
   // A serverless host runs no long-lived process, so live updates and the minute job work differently.

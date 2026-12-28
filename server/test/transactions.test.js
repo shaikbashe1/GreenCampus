@@ -1,9 +1,10 @@
 import mongoose from 'mongoose'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { forgetTransactionSupport, withTransaction } from '../src/lib/transaction.js'
-import { Department, IdDocument, User } from '../src/models/index.js'
+import { AuditLog, Counter, Department, IdDocument, Issue, Location, User } from '../src/models/index.js'
 import { approveAccount, seatHod } from '../src/services/accountReview.js'
-import { makeDepartment, makeUser, sampleImage, startTestApp, stopTestApp } from './helpers.js'
+import { hideIssue, moveIssue, reportIssue } from '../src/services/issueService.js'
+import { makeDepartment, makeLocation, makeUser, sampleImage, startTestApp, stopTestApp } from './helpers.js'
 
 let card
 let reviewer
@@ -134,5 +135,74 @@ describe('without transaction support', () => {
 
     vi.restoreAllMocks()
     forgetTransactionSupport()
+  })
+})
+
+describe('an issue and its record always agree', () => {
+  const photo = async () => [{ buffer: await sampleImage('PHOTO') }]
+  const details = (location) => ({
+    location: String(location._id),
+    category: 'water',
+    severity: 'low',
+    description: 'Tap keeps dripping in the corner',
+  })
+
+  it('gives the issue number back when the report cannot be saved', async () => {
+    const department = await makeDepartment('TXI1')
+    const place = await makeLocation(department)
+    const student = await makeUser('student', department)
+
+    const before = (await Counter.findById('issue'))?.value ?? 0
+    vi.spyOn(Issue, 'create').mockRejectedValueOnce(new Error('database went away'))
+    await expect(reportIssue(student, details(place), await photo())).rejects.toThrow('database went away')
+
+    // The number is only given back where transactions run; either way none of it half-happened.
+    expect((await Counter.findById('issue'))?.value ?? 0).toBe(before)
+    expect(await Issue.countDocuments({ reporter: student._id })).toBe(0)
+  })
+
+  it('writes the issue and its number together when all is well', async () => {
+    const department = await makeDepartment('TXI2')
+    const place = await makeLocation(department)
+    const student = await makeUser('student', department)
+
+    const { issue } = await reportIssue(student, details(place), await photo())
+    expect(issue.code).toMatch(/^GC-\d{4}$/)
+    expect((await Counter.findById('issue')).value).toBe(Number(issue.code.slice(3)))
+  })
+
+  it('leaves no record of a move that did not happen', async () => {
+    const from = await makeDepartment('TXI3')
+    const to = await makeDepartment('TXI4')
+    const here = await makeLocation(from)
+    const there = await makeLocation(to)
+    const student = await makeUser('student', from)
+    const admin = await User.findOne({ role: 'campus_admin' })
+    const { issue } = await reportIssue(student, details(here), await photo())
+
+    const entries = await AuditLog.countDocuments()
+    vi.spyOn(AuditLog, 'create').mockRejectedValueOnce(new Error('log is full'))
+    await expect(moveIssue(String(issue.id ?? issue._id), admin, { location: String(there._id) })).rejects.toThrow()
+
+    expect(await AuditLog.countDocuments()).toBe(entries)
+    const after = await Issue.findById(issue.id ?? issue._id)
+    expect(String(after.location)).toBe(String(here._id))
+    expect(after.history.some((step) => step.action === 'moved')).toBe(false)
+  })
+
+  it('leaves no record of a take-down that did not happen', async () => {
+    const department = await makeDepartment('TXI5')
+    const place = await makeLocation(department)
+    const student = await makeUser('student', department)
+    const admin = await User.findOne({ role: 'campus_admin' })
+    const { issue } = await reportIssue(student, details(place), await photo())
+    const id = String(issue.id ?? issue._id)
+
+    const entries = await AuditLog.countDocuments()
+    vi.spyOn(AuditLog, 'create').mockRejectedValueOnce(new Error('log is full'))
+    await expect(hideIssue(id, admin, { kind: 'spam', reason: 'Not a real problem' })).rejects.toThrow()
+
+    expect(await AuditLog.countDocuments()).toBe(entries)
+    expect((await Issue.findById(id)).hidden).toBeNull()
   })
 })

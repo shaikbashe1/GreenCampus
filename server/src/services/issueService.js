@@ -4,6 +4,7 @@ import { CATEGORIES, CATEGORY_LABELS, SEVERITIES } from '../lib/constants.js'
 import { HttpError, badRequest, conflict, forbidden, notFound } from '../lib/errors.js'
 import { objectId, optionalText, parse, text, z } from '../lib/validate.js'
 import { Issue, Location, User, computePriority, nextIssueCode, recomputePriorityStage } from '../models/index.js'
+import { withTransaction } from '../lib/transaction.js'
 import { isCampusAdmin, sameId } from './access.js'
 import { audit } from './audit.js'
 import { removePhotos, savePhoto, savePhotos } from './images.js'
@@ -57,12 +58,14 @@ export async function findIssue(ref, user) {
 }
 
 // Applies one change only if the issue is still in the expected state. Two clicks cannot both succeed.
-async function change(issue, user, expected, update, { explain, ...options } = {}) {
+async function change(issue, user, expected, update, { explain, audit: record, ...options } = {}) {
   const changed = await Issue.findOneAndUpdate({ ...scopeFor(user), _id: issue._id, ...expected }, update, {
     returnDocument: 'after',
     runValidators: !Array.isArray(update),
     ...options,
   }).populate(ISSUE_POPULATE)
+  // Part of the same transaction when there is one, so the entry and the change stand or fall together.
+  if (changed && record) await record()
   if (!changed) {
     // Throws 404 if it has gone, otherwise says why the change no longer applies.
     const current = await findIssue(String(issue._id), user)
@@ -119,19 +122,35 @@ export async function reportIssue(user, body, files) {
     throw badRequest(message, { location: message })
   }
 
+  // Photos are saved first because storing them cannot be undone by a transaction.
   const beforePhotos = await savePhotos(files, { field: 'photos' })
-  const created = await Issue.create({
-    ...data,
-    reporter: user._id,
-    department: location.department._id,
-    location: location._id,
-    beforePhotos,
-    priority: computePriority({ severity: data.severity }),
-    dueAt: deadline(data.severity),
-    history: [entry(user, 'reported')],
-    // Last, so a report that fails earlier does not use up a number.
-    code: await nextIssueCode(),
-  })
+  let created
+  try {
+    created = await withTransaction(async (session) => {
+      // Taking the number and creating the issue together, so a failure here never uses up a number.
+      const code = await nextIssueCode(session)
+      const [made] = await Issue.create(
+        [
+          {
+            ...data,
+            reporter: user._id,
+            department: location.department._id,
+            location: location._id,
+            beforePhotos,
+            priority: computePriority({ severity: data.severity }),
+            dueAt: deadline(data.severity),
+            history: [entry(user, 'reported')],
+            code,
+          },
+        ],
+        { session },
+      )
+      return made
+    })
+  } catch (error) {
+    await removePhotos(beforePhotos)
+    throw error
+  }
   const issue = await created.populate(ISSUE_POPULATE)
   emitChanged('issues')
 
@@ -318,26 +337,32 @@ export async function hideIssue(ref, user, body) {
   if (issue.status === 'resolved' && !isCampusAdmin(user)) throw explain()
 
   const now = new Date()
-  const hidden = await Issue.findOneAndUpdate(
-    { ...scopeFor(user), _id: issue._id, ...allowed },
-    {
-      $set: { hidden: { by: user._id, kind, reason, at: now } },
-      $push: { history: entry(user, 'hidden', { note: `${kind === 'spam' ? 'Spam' : 'Duplicate'}: ${reason}`, at: now }) },
-    },
-    { returnDocument: 'after' },
-  )
+  // Hiding the issue and recording why are one change, so the log can never disagree with the issue.
+  const hidden = await withTransaction(async (session) => {
+    const gone = await Issue.findOneAndUpdate(
+      { ...scopeFor(user), _id: issue._id, ...allowed },
+      {
+        $set: { hidden: { by: user._id, kind, reason, at: now } },
+        $push: { history: entry(user, 'hidden', { note: `${kind === 'spam' ? 'Spam' : 'Duplicate'}: ${reason}`, at: now }) },
+      },
+      { returnDocument: 'after', session },
+    )
+    if (!gone) return null
+    await audit(
+      user,
+      kind === 'spam' ? 'Issue marked as spam' : 'Issue marked as duplicate',
+      `${issue.code} (${CATEGORY_LABELS[issue.category]} at ${placeOf(issue)})`,
+      reason,
+      session,
+    )
+    return gone
+  })
   if (!hidden) {
     await findIssue(ref, user)
     throw explain()
   }
   emitChanged('issues')
   await tell(async () => {
-    await audit(
-      user,
-      kind === 'spam' ? 'Issue marked as spam' : 'Issue marked as duplicate',
-      `${issue.code} (${CATEGORY_LABELS[issue.category]} at ${placeOf(issue)})`,
-      reason,
-    )
     await notify(issue.reporter, {
       issue,
       // The issue itself can no longer be opened, so this goes to the person's own list.
@@ -364,20 +389,22 @@ export async function moveIssue(ref, user, body) {
 
   const from = `${issue.department.name}, ${placeOf(issue)}`
   const to = `${target.department.name}, ${placeOf({ location: target })}`
-  const moved = await change(
-    issue,
-    user,
-    { status: NOT_RESOLVED, location: issue.location._id },
-    {
-      $set: { location: target._id, department: target.department._id },
-      $push: {
-        history: entry(user, 'moved', { note: `From ${from} to ${to}${data.note ? `. ${data.note}` : ''}` }),
+  // Moving the issue and recording the move are one change, so the log always matches where it went.
+  const moved = await withTransaction((session) =>
+    change(
+      issue,
+      user,
+      { status: NOT_RESOLVED, location: issue.location._id },
+      {
+        $set: { location: target._id, department: target.department._id },
+        $push: {
+          history: entry(user, 'moved', { note: `From ${from} to ${to}${data.note ? `. ${data.note}` : ''}` }),
+        },
       },
-    },
-    { explain },
+      { explain, session, audit: () => audit(user, 'Issue moved', `${issue.code} from ${from} to ${to}`, data.note, session) },
+    ),
   )
   await tell(async () => {
-    await audit(user, 'Issue moved', `${issue.code} from ${from} to ${to}`, data.note)
     if (sameId(issue.department, target.department)) return
     const manager = await managerOf(target.department)
     // The campus admin made this move, so there is no need to tell them about it.

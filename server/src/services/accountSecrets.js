@@ -39,6 +39,13 @@ export async function createPasswordToken(userId) {
   return token
 }
 
+// True for two minutes after a link was made.
+export const justSentPasswordLink = (userId) =>
+  User.exists({
+    _id: userId,
+    'passwordToken.expiresAt': { $gt: new Date(Date.now() + LINK_HOURS * 60 * MINUTE - 2 * MINUTE) },
+  })
+
 // Matches the account a link belongs to, only while the link still works.
 export const usablePasswordToken = (token) => ({
   'passwordToken.hash': sha256(token),

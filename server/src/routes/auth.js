@@ -3,10 +3,10 @@ import { config } from '../config.js'
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js'
 import { email, parse, password, z } from '../lib/validate.js'
 import { requireAuth } from '../middleware/auth.js'
-import { loginLimiter, signupLimiter, tokenLimiter } from '../middleware/limits.js'
+import { forgotLimiter, loginLimiter, signupLimiter, tokenLimiter } from '../middleware/limits.js'
 import { uploadFields } from '../middleware/upload.js'
 import { IdDocument, User } from '../models/index.js'
-import { emailLoginCode } from '../services/accountEmails.js'
+import { emailLoginCode, emailResetLink } from '../services/accountEmails.js'
 import {
   applicationSchemas,
   parseForm,
@@ -21,6 +21,8 @@ import {
   clearAdminTries,
   consumeLoginCode,
   createLoginCode,
+  createPasswordToken,
+  justSentPasswordLink,
   hashPassword,
   minPasswordLength,
   passwordMatches,
@@ -301,7 +303,19 @@ router.post('/change-password', tokenLimiter, requireAuth, async (req, res) => {
   res.json({ user: accountView(user) })
 })
 
-const DEAD_LINK = 'This link has been used or has expired. Ask the campus admin to send a new one.'
+const DEAD_LINK = 'This link has been used or has expired. Ask for a new one with "Forgot password?" on the login page.'
+
+// The answer is the same whether or not the address has an account, so this cannot be used to find out who is registered.
+router.post('/forgot-password', forgotLimiter, async (req, res) => {
+  const form = parse(z.object({ email }), req.body)
+  const user = await findByLogin(form.email)
+  // The campus admin's account is never opened by an emailed link alone.
+  if (user && user.role !== 'campus_admin' && user.accountStatus !== 'deactivated') {
+    // A second press must not replace the link that is already on its way.
+    if (!(await justSentPasswordLink(user._id))) await emailResetLink(user, await createPasswordToken(user._id))
+  }
+  res.json({ ok: true })
+})
 
 router.get('/set-password/:token', tokenLimiter, async (req, res) => {
   const user = await User.findOne(usablePasswordToken(req.params.token)).populate('department')

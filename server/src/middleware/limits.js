@@ -23,6 +23,15 @@ export const loginLimiter = limiter({
     return `${ipKeyGenerator(req.ip ?? '')}|${email.trim().toLowerCase().slice(0, 200)}`
   },
 })
+// Stops one visitor filling someone's inbox with reset links.
+export const forgotLimiter = limiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email : ''
+    return `${ipKeyGenerator(req.ip ?? '')}|${email.trim().toLowerCase().slice(0, 200)}`
+  },
+})
 // High enough for an enrolment day, when a whole year signs up from one address.
 export const signupLimiter = limiter({ windowMs: 60 * 60 * 1000, limit: 1500 })
 // Keeps the free AI allowance from being used up by one person.

@@ -70,6 +70,20 @@ export const emailPasswordLink = (user, token) =>
     }),
   })
 
+export const emailResetLink = (user, token) =>
+  queueEmail({
+    to: user.email,
+    subject: 'Reset your GreenCampus password',
+    html: emailLayout({
+      title: 'Reset your password',
+      greeting: `Hello ${user.name},`,
+      paragraphs: ['Someone asked to reset the password of this account. If it was not you, ignore this email.'],
+      rows: [['Log in with', user.email]],
+      button: { label: 'Choose a new password', path: passwordPath(token) },
+      footnote: linkRule,
+    }),
+  })
+
 const loginCodeHtml = (user, code) =>
   emailLayout({
     title: `Your login code is ${code}`,

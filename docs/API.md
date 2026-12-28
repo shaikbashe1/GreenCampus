@@ -79,6 +79,7 @@ History actions: `reported supported verified category_changed remark started re
 | `POST /logout` | | `{ ok: true }` |
 | `POST /check-id-card` **multipart** | `name`, `idNumber`, file `idCard` | `{ ok, reason, found: { college, name, idNumber }, checked }`. Reads the card without saving anything, so the sign-up screen can show the result before the account is made |
 | `POST /change-password` | `{ currentPassword, newPassword }` | `{ user }`. 10+ characters for the campus admin, 8+ for others |
+| `POST /forgot-password` | `{ email }` (email or college email) | `{ ok: true }` always. Emails a 24-hour link to the account's main email. Nothing is sent for the campus admin, a deactivated account, or within 2 minutes of the last link. 5 tries per 15 minutes |
 | `GET /set-password/:token` | | `{ name, email, department: Department\|null }`, 404 if used or expired |
 | `POST /set-password` | `{ token, password }` | `{ user }`, signed in |
 

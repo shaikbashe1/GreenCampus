@@ -129,6 +129,7 @@ const ROUTES = {
   'POST /api/auth/check-id-card': { who: OPEN, ok: 400 },
   'POST /api/auth/verify-code': { who: OPEN, ok: 400 },
   'POST /api/auth/logout': { who: OPEN, ok: 200 },
+  'POST /api/auth/forgot-password': { who: OPEN, ok: 400 },
   'GET /api/auth/set-password/:token': { who: OPEN, ok: 200, make: () => ({ token: world.passwordToken }) },
   'POST /api/auth/set-password': { who: OPEN, ok: 400 },
   // These must work before approval, and while a new password is still needed.

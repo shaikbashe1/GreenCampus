@@ -31,7 +31,7 @@ function DeadLink() {
           </ButtonLink>
         }
       >
-        A password link works once, for 24 hours. Ask the campus admin to send you a new one. If you have already chosen a
+        A password link works once, for 24 hours. Use "Forgot password?" on the login page to get a new one. If you have already chosen a
         password, you can log in with it.
       </EmptyState>
     </div>

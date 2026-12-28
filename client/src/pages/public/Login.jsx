@@ -173,7 +173,11 @@ export default function Login() {
             Sign up
           </Link>
         </p>
-        <p className="text-muted">Forgot your password? Ask the campus admin to email you a new link.</p>
+        <p>
+          <Link to="/forgot-password" className="inline-flex min-h-11 items-center font-semibold text-brand underline">
+            Forgot password?
+          </Link>
+        </p>
       </div>
     </div>
   )

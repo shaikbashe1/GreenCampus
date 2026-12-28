@@ -13,6 +13,7 @@ import { useRealtime } from './lib/realtime.js'
 const Landing = lazy(() => import('./pages/public/Landing.jsx'))
 const Login = lazy(() => import('./pages/public/Login.jsx'))
 const SignUp = lazy(() => import('./pages/public/SignUp.jsx'))
+const ForgotPassword = lazy(() => import('./pages/public/ForgotPassword.jsx'))
 const SetPassword = lazy(() => import('./pages/public/SetPassword.jsx'))
 const ChangePassword = lazy(() => import('./pages/public/ChangePassword.jsx'))
 const Waiting = lazy(() => import('./pages/public/Waiting.jsx'))
@@ -125,6 +126,7 @@ export default function App() {
             <Route path="/signup" element={<SignUp />} />
             <Route path="/signup/:role" element={<SignUp />} />
           </Route>
+          <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/set-password" element={<SetPassword />} />
           <Route path="/task/:token" element={<WorkerTaskPage />} />
           <Route path="/waiting" element={user ? <Waiting /> : <Navigate to="/login" replace />} />

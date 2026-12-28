@@ -341,3 +341,29 @@ describe('audit log and outbox', () => {
     expect((await agent.post(`/api/admin/outbox/${entry._id}/retry`)).status).toBe(409)
   })
 })
+
+describe('forgot password', () => {
+  const ask = (email) => request(app).post('/api/auth/forgot-password').send({ email })
+  const token = async (id) => (await User.findById(id).select('+passwordToken')).passwordToken
+
+  it('makes one link for a real account and answers the same for anyone', async () => {
+    const user = await makeUser('student', await makeDepartment('FP'), { email: 'lost@example.com' })
+    const known = await ask('lost@example.com')
+    const first = await token(user._id)
+    expect(first.hash).toBeTruthy()
+
+    // A second press keeps the link that is already on its way.
+    await ask('lost@example.com')
+    expect((await token(user._id)).hash).toBe(first.hash)
+
+    const unknown = await ask('nobody@example.com')
+    expect([known.status, known.body]).toEqual([200, { ok: true }])
+    expect([unknown.status, unknown.body]).toEqual([200, { ok: true }])
+  })
+
+  it('never makes a link for the campus admin', async () => {
+    const boss = await User.findById(admin._id)
+    expect((await ask(boss.email)).status).toBe(200)
+    expect((await token(boss._id))?.hash).toBeUndefined()
+  })
+})

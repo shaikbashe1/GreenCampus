@@ -27,6 +27,10 @@ const ACTIONS = {
   moved: { icon: ArrowRightLeft, title: 'Moved to another place' },
   escalated: { icon: BellRing, title: 'Overdue, escalated to the campus admin' },
   hidden: { icon: EyeOff, title: 'Closed' },
+  assigned: { icon: Wrench, title: 'Forwarded to a worker' },
+  declined: { icon: RotateCcw, title: 'Worker could not take it' },
+  work_submitted: { icon: CircleCheck, title: 'Work finished, being checked' },
+  sent_back: { icon: RotateCcw, title: 'Sent back to the worker' },
 }
 
 // The points everyone looks for stand out. Everything else is quieter.

@@ -37,6 +37,10 @@ export const HISTORY_ACTIONS = [
   'moved',
   'escalated',
   'hidden',
+  'assigned',
+  'declined',
+  'work_submitted',
+  'sent_back',
 ]
 
 export const BADGES = [

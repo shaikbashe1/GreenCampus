@@ -11,6 +11,7 @@ import {
   ScrollText,
   Sparkles,
   UserCheck,
+  Wrench,
   Users,
   X,
 } from 'lucide-react'
@@ -34,6 +35,7 @@ const SETUP = [
   { to: '/manage/departments', label: 'Departments', icon: Building2 },
   { to: '/manage/places', label: 'Places', icon: MapPin },
   { to: '/manage/users', label: 'People', icon: Users },
+  { to: '/manage/workers', label: 'Workers', icon: Wrench },
   { to: '/manage/qr', label: 'QR sheets', icon: QrCode },
   { to: '/manage/outbox', label: 'Email outbox', icon: Mail },
   { to: '/manage/audit', label: 'Audit log', icon: ScrollText },

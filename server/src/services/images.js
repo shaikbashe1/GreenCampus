@@ -4,7 +4,7 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { config } from '../config.js'
 import { HttpError, badRequest } from '../lib/errors.js'
-import { IdDocument } from '../models/index.js'
+import { IdDocument, Photo } from '../models/index.js'
 
 // Small hosts have little memory, so decode one photo at a time and keep nothing cached.
 sharp.concurrency(1)
@@ -65,6 +65,11 @@ async function uploadToCloudinary(jpeg) {
 
 async function store(jpeg) {
   if (usesCloudinary()) return uploadToCloudinary(jpeg)
+  if (config.photosInDb) {
+    const name = `${randomUUID()}.jpg`
+    await Photo.create({ _id: name, data: jpeg })
+    return `/uploads/${name}`
+  }
   await mkdir(config.uploadDir, { recursive: true })
   const name = `${randomUUID()}.jpg`
   await writeFile(path.join(config.uploadDir, name), jpeg)
@@ -94,7 +99,12 @@ export const removePhotos = (urls) =>
     [urls]
       .flat()
       .filter((url) => url?.startsWith('/uploads/'))
-      .map((url) => rm(path.join(config.uploadDir, path.basename(url)), { force: true })),
+      .map((url) =>
+        Promise.all([
+          rm(path.join(config.uploadDir, path.basename(url)), { force: true }),
+          Photo.deleteOne({ _id: path.basename(url) }),
+        ]),
+      ),
   )
 
 // ID cards go to their own private collection and nowhere else. Check the image before creating the account.
@@ -107,6 +117,12 @@ export const storeIdCard = (userId, jpeg) =>
     { upsert: true, returnDocument: 'after' },
   )
 
+// The bytes of a photo kept in the database, or null.
+export const storedPhoto = async (name) => (await Photo.findById(name).lean())?.data?.buffer ?? null
+
 // Turns a saved photo address into something Nodemailer can attach.
-export const photoSource = (url) =>
-  url.startsWith('/uploads/') ? path.join(config.uploadDir, path.basename(url)) : url
+export async function photoSource(url) {
+  if (!url.startsWith('/uploads/')) return { path: url }
+  const data = await storedPhoto(path.basename(url))
+  return data ? { content: Buffer.from(data) } : { path: path.join(config.uploadDir, path.basename(url)) }
+}

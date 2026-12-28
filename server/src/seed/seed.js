@@ -3,15 +3,7 @@ import path from 'node:path'
 import bcrypt from 'bcryptjs'
 import mongoose from 'mongoose'
 import { config } from '../config.js'
-import {
-  Department,
-  Issue,
-  Location,
-  Notification,
-  User,
-  computePriority,
-  nextIssueCode,
-} from '../models/index.js'
+import { Department, Issue, Location, Notification, User, computePriority, nextIssueCode, Worker } from '../models/index.js'
 import { audit } from '../services/audit.js'
 import { prepareIdCard, storeIdCard } from '../services/images.js'
 import { DEMO_PEOPLE, DEPARTMENTS, ISSUES, SAMPLE_PEOPLE } from './data.js'
@@ -318,6 +310,20 @@ async function seedNotifications(now) {
   for (const notice of notices) await new Notification(notice).save({ timestamps: false })
 }
 
+async function seedWorkers() {
+  if (await Worker.exists({})) return 0
+  const made = await Worker.insertMany(
+    [
+      ['Ramesh Kumar', 'plumber', '9000000101'],
+      ['Suresh Babu', 'electrician', '9000000102'],
+      ['Lakshmi Devi', 'cleaner', '9000000103'],
+      ['Venkat Rao', 'gardener', '9000000104'],
+      ['Anil Kumar', 'general', '9000000105'],
+    ].map(([name, trade, phone]) => ({ name, trade, phone, email: `${trade}.sample@example.com` })),
+  )
+  return made.length
+}
+
 // Adds whatever is missing and leaves everything else alone. Returns how many of each were added.
 export async function seed({ fresh = false } = {}) {
   checkSettings()
@@ -328,6 +334,7 @@ export async function seed({ fresh = false } = {}) {
     admins: await seedAdmin(),
     people: await seedPeople(now),
     issues: await seedIssues(now),
+    workers: await seedWorkers(),
   }
   if (added.issues > 0) {
     await seedNotifications(now)

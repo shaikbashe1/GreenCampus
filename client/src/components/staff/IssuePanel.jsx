@@ -21,6 +21,7 @@ import {
   useToast,
 } from '../ui/index.js'
 import { IssueDialogs } from './IssueDialogs.jsx'
+import { WorkerTask } from './WorkerTask.jsx'
 
 // The same points as server/src/lib/constants.js. The total always comes from the server.
 const SEVERITY_POINTS = { low: 0, medium: 2, high: 5 }
@@ -236,6 +237,7 @@ export function IssuePanel({ id, narrow, onBack, onHidden }) {
 
         <CameBack issue={issue} />
         {narrow ? null : nextStep}
+        <WorkerTask issue={issue} />
         <Photos issue={issue} />
         <p className="break-words whitespace-pre-line">{issue.description}</p>
 

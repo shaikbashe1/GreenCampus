@@ -13,6 +13,8 @@ import { apiLimiter } from './middleware/limits.js'
 import accountRoutes from './routes/auth.js'
 import adminRoutes from './routes/admin.js'
 import analyticsRoutes from './routes/analytics.js'
+import { storedPhoto } from './services/images.js'
+import workRoutes from './routes/work.js'
 import approvalRoutes from './routes/approvals.js'
 import idDocumentRoutes from './routes/idDocuments.js'
 import issueRoutes from './routes/issues.js'
@@ -79,6 +81,8 @@ export function createApp() {
   app.use('/api/locations', locationRoutes)
   app.use('/api/issues', issueRoutes)
   app.use('/api/notifications', notificationRoutes)
+  // Workers, forwarding an issue to one, and the private task link each worker gets.
+  app.use('/api', workRoutes)
   // Adds /api/dashboard, /api/leaderboard and /api/insights.
   app.use('/api', analyticsRoutes)
   app.use('/api', apiNotFound)
@@ -95,7 +99,12 @@ export function createApp() {
       // "private" keeps these photos out of shared caches, such as a campus proxy.
       setHeaders: (res) => res.set('Cache-Control', 'private, max-age=604800, immutable'),
     }),
-    (req, res) => res.status(404).end(),
+    // Photos kept in the database rather than on this machine's disk.
+    async (req, res) => {
+      const data = await storedPhoto(req.path.slice(1))
+      if (!data) return res.status(404).end()
+      res.set('Cache-Control', 'private, max-age=604800, immutable').type('jpeg').send(Buffer.from(data))
+    },
   )
 
   // After "npm run build" this one server also serves the website.

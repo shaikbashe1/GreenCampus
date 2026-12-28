@@ -43,7 +43,9 @@ async function deliver(entry, html, onFailed) {
       to: config.smtp.redirectTo || entry.to,
       subject: config.smtp.redirectTo ? `[for ${entry.to}] ${entry.subject}` : entry.subject,
       html,
-      attachments: entry.attachments.map(({ filename, url, cid }) => ({ filename, cid, path: photoSource(url) })),
+      attachments: await Promise.all(
+        entry.attachments.map(async ({ filename, url, cid }) => ({ filename, cid, ...(await photoSource(url)) })),
+      ),
     })
     await EmailOutbox.updateOne(
       { _id: entry._id },
@@ -61,6 +63,8 @@ async function deliver(entry, html, onFailed) {
 function deliverInBackground(entry, html, onFailed) {
   const job = deliver(entry, html, onFailed).finally(() => inFlight.delete(job))
   inFlight.add(job)
+  // A serverless host freezes the function once it has answered. This asks it to wait for the email.
+  globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(job)
 }
 
 // Saves the email, then sends it in the background. It never throws and never holds up a request.

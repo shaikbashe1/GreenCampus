@@ -43,6 +43,8 @@ export const config = {
   port: number('SERVER_PORT', number('PORT', 5000)),
   dataDir,
   // Each test run gets its own folder, so two runs at once cannot delete each other's photos.
+  // Photos go into the database whenever it is a shared or hosted one, so every copy of the app sees them.
+  photosInDb: !isTest && Boolean(env('MONGODB_URI') || env('VERCEL') || env('PHOTOS_IN_DB')),
   uploadDir: isTest ? env('TEST_UPLOAD_DIR', path.join(dataDir, 'test-uploads', 'default')) : path.join(ROOT, 'uploads'),
   clientDist: path.join(ROOT, 'client', 'dist'),
 

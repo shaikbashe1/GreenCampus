@@ -37,6 +37,8 @@ const People = lazy(() => import('./pages/staff/People.jsx'))
 const Audit = lazy(() => import('./pages/staff/Audit.jsx'))
 const Outbox = lazy(() => import('./pages/staff/Outbox.jsx'))
 const QrSheets = lazy(() => import('./pages/staff/QrSheets.jsx'))
+const Workers = lazy(() => import('./pages/staff/Workers.jsx'))
+const WorkerTaskPage = lazy(() => import('./pages/public/WorkerTaskPage.jsx'))
 
 class ErrorBoundary extends Component {
   state = { error: null }
@@ -122,6 +124,7 @@ export default function App() {
             <Route path="/signup/:role" element={<SignUp />} />
           </Route>
           <Route path="/set-password" element={<SetPassword />} />
+          <Route path="/task/:token" element={<WorkerTaskPage />} />
           <Route path="/waiting" element={user ? <Waiting /> : <Navigate to="/login" replace />} />
           <Route path="/change-password" element={user ? <ChangePassword /> : <Navigate to="/login" replace />} />
         </Route>
@@ -168,6 +171,7 @@ export default function App() {
             <Route path="/manage/audit" element={<Audit />} />
             <Route path="/manage/outbox" element={<Outbox />} />
             <Route path="/manage/qr" element={<QrSheets />} />
+            <Route path="/manage/workers" element={<Workers />} />
           </Route>
         </Route>
 

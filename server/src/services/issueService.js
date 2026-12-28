@@ -19,6 +19,7 @@ import {
 import { scopeFor } from './issueFilters.js'
 import { ISSUE_POPULATE } from './issueView.js'
 import { notify } from './notify.js'
+import { closeTasks } from './taskClose.js'
 import { emitChanged } from './realtime.js'
 
 const NOT_RESOLVED = { $ne: 'resolved' }
@@ -279,6 +280,7 @@ export async function resolveIssue(ref, user, body, files) {
     },
     { explain },
   ).catch(dropPhoto(photo))
+  await closeTasks(resolved._id)
   await tell(async () => {
     await notify([resolved.reporter, ...resolved.supporters], {
       issue: resolved,
@@ -361,6 +363,7 @@ export async function hideIssue(ref, user, body) {
     await findIssue(ref, user)
     throw explain()
   }
+  await closeTasks(issue._id)
   emitChanged('issues')
   await tell(async () => {
     await notify(issue.reporter, {

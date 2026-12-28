@@ -1,8 +1,12 @@
 import { CircleAlert, RotateCcw } from 'lucide-react'
 import { Button } from './Button.jsx'
 
-export const Skeleton = ({ className = 'h-4 w-full' }) => (
-  <span aria-hidden="true" className={`block animate-[gc-pulse_1.6s_ease-in-out_infinite] rounded-md bg-sunken ${className}`} />
+export const Skeleton = ({ className = 'h-4 w-full', ...props }) => (
+  <span
+    aria-hidden="true"
+    className={`block animate-[gc-pulse_1.6s_ease-in-out_infinite] rounded-md bg-sunken ${className}`}
+    {...props}
+  />
 )
 
 // Placeholder rows for a list that is still loading.

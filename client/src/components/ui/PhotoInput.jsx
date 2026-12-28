@@ -87,7 +87,7 @@ export function PhotoInput({ label, hint, value, onChange, max = 1, error, camer
         >
           {touch ? (
             <Button variant={previews.length ? 'secondary' : 'primary'} icon={Camera} busy={working} onClick={() => cameraRef.current.click()}>
-              {previews.length ? 'Retake photo' : 'Take photo'}
+              {!previews.length ? 'Take photo' : max > 1 ? 'Take another photo' : 'Retake photo'}
             </Button>
           ) : null}
           <Button

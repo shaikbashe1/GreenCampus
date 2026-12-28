@@ -20,7 +20,7 @@ const PhoneTab = ({ to, label, icon: Icon }) => (
   <NavLink
     to={to}
     className={({ isActive }) =>
-      `flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-sm ${isActive ? 'font-bold text-brand' : 'text-muted'}`
+      `flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-sm whitespace-nowrap ${isActive ? 'font-bold text-brand' : 'text-muted'}`
     }
   >
     {({ isActive }) => (
@@ -71,7 +71,7 @@ export default function ReporterLayout() {
       <PageArea className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 lg:pb-12" />
 
       <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface lg:hidden">
-        <div className="mx-auto grid max-w-xl grid-cols-[1fr_1fr_5.5rem_1fr_1fr] items-end px-1 py-1">
+        <div className="mx-auto grid max-w-xl grid-cols-[1fr_1fr_5rem_1fr_1fr] items-end px-1 py-1">
           {PHONE_LEFT.map((item) => (
             <PhoneTab key={item.to} {...item} />
           ))}

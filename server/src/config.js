@@ -42,7 +42,8 @@ export const config = {
   // Hosts such as Render set PORT. SERVER_PORT wins, so a tool that sets PORT for the website cannot clash.
   port: number('SERVER_PORT', number('PORT', 5000)),
   dataDir,
-  uploadDir: isTest ? path.join(dataDir, 'test-uploads') : path.join(ROOT, 'uploads'),
+  // Each test run gets its own folder, so two runs at once cannot delete each other's photos.
+  uploadDir: isTest ? env('TEST_UPLOAD_DIR', path.join(dataDir, 'test-uploads', 'default')) : path.join(ROOT, 'uploads'),
   clientDist: path.join(ROOT, 'client', 'dist'),
 
   mongoUri: env('MONGODB_URI'),

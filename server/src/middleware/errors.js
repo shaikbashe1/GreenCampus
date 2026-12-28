@@ -44,6 +44,11 @@ export function errorHandler(error, req, res, next) {
   if (error?.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { message: 'We could not read that request.' } })
   }
+  // Broken addresses, unknown encodings and similar. The request is at fault, not the server.
+  const status = error?.status ?? error?.statusCode
+  if (status >= 400 && status < 500) {
+    return res.status(status).json({ error: { message: 'We could not read that request. Check it and try again.' } })
+  }
   if (!config.isTest) console.error(`[error] ${req.method} ${req.path}`, error)
   else if (process.env.DEBUG_ERRORS) console.error(error)
   return res.status(500).json({

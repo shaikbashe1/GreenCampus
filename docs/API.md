@@ -35,6 +35,7 @@ IssueSummary {
   photo,               // first "before" photo
   department: Department, location: Location, exactSpot, isSample,
   isMine, supportedByMe, verifiedByMe,
+  needsCheck,          // the reporter still has to say if it is fixed
   can: { support, verify }
 }
 
@@ -160,7 +161,7 @@ Students and faculty can read every issue on campus. An HOD can read and change 
 `GET /leaderboard` returns
 ```ts
 { students: [{ rank, name, department: Department, resolved, badge, isMe }],   // top five, at least 1 resolved
-  departments: [{ rank, department, total, resolved, resolutionRate, averageResolutionHours, averageRating }],  // no common areas; rate 0 to 1
+  departments: [{ rank, department, total, resolved, resolutionRate, averageResolutionHours, averageRating }],  // no common areas; rate 0 to 1; averageRating is a number|null here, not { stars, count }
   me: { resolved, badges: [{ key, name, threshold, earned }], next: { name, remaining }|null } | null }
 ```
 

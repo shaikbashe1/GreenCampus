@@ -67,7 +67,13 @@ export function createApp() {
     '/uploads',
     loadUser,
     requireAuth,
-    express.static(config.uploadDir, { index: false, dotfiles: 'deny', immutable: true, maxAge: '7d', cacheControl: true }),
+    express.static(config.uploadDir, {
+      index: false,
+      dotfiles: 'deny',
+      cacheControl: false,
+      // "private" keeps these photos out of shared caches, such as a campus proxy.
+      setHeaders: (res) => res.set('Cache-Control', 'private, max-age=604800, immutable'),
+    }),
     (req, res) => res.status(404).end(),
   )
 

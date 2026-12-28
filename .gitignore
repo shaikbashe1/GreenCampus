@@ -5,6 +5,8 @@ dist/
 !.env.example
 .data/
 uploads/
+# Working passwords for this computer only
+DEMO-LOGINS.md
 coverage/
 screenshots/
 *.log

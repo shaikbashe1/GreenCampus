@@ -30,6 +30,10 @@ it('adds the departments, places and accounts from the brief', async () => {
     expect(department.hod.role).toBe('hod')
   }
   expect(await User.countDocuments({ accountStatus: 'pending_approval' })).toBe(1)
+  // Two approved students, so one can report and the other can tap Me too.
+  for (const email of ['student@example.com', 'student2@example.com']) {
+    expect(await User.findOne({ email })).toMatchObject({ role: 'student', accountStatus: 'active', isSample: false })
+  }
 })
 
 it('keeps an ID card only for the person waiting and the HODs', async () => {

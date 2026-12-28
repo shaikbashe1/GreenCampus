@@ -60,6 +60,7 @@ export const DEMO_PEOPLE = [
   { key: 'meera', name: 'Dr. Meera Nair', role: 'faculty', department: 'IT', emailKey: 'facultyEmail', regNo: 'DEMO-FAC-01', mobile: '9000000003' },
   { key: 'ananya', name: 'Ananya Rao', role: 'student', department: 'CSE', emailKey: 'studentEmail', rollNo: '22DEMO0501', mobile: '9000000004' },
   { key: 'kiran', name: 'Kiran Babu', role: 'student', department: 'CSE', emailKey: 'pendingEmail', rollNo: '24DEMO0517', mobile: '9000000005', pending: true },
+  { key: 'rohan', name: 'Rohan Shetty', role: 'student', department: 'IT', emailKey: 'student2Email', rollNo: '22DEMO1202', mobile: '9000000006' },
 ]
 
 // Extra approved people, marked "Sample", so the rankings and Me too counts are not empty.

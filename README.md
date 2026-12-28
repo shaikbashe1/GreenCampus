@@ -35,6 +35,7 @@ Everyone uses the same login page. The role decides the home screen.
 | Role | Email | Password |
 | --- | --- | --- |
 | Student (CSE) | `student@example.com` | `SEED_PASSWORD` in `.env` |
+| Second student (IT) | `student2@example.com` | `SEED_PASSWORD` in `.env` |
 | Faculty (IT) | `faculty@example.com` | `SEED_PASSWORD` in `.env` |
 | HOD of IT | `it.hod@example.com` | `SEED_PASSWORD` in `.env` |
 | HOD of CSE | `cse.hod@example.com` | `SEED_PASSWORD` in `.env` |

@@ -66,6 +66,7 @@ export const config = {
   seed: {
     password: env('SEED_PASSWORD'),
     studentEmail: env('SEED_STUDENT_EMAIL', 'student@example.com').toLowerCase(),
+    student2Email: env('SEED_STUDENT2_EMAIL', 'student2@example.com').toLowerCase(),
     facultyEmail: env('SEED_FACULTY_EMAIL', 'faculty@example.com').toLowerCase(),
     itHodEmail: env('SEED_IT_HOD_EMAIL', 'it.hod@example.com').toLowerCase(),
     cseHodEmail: env('SEED_CSE_HOD_EMAIL', 'cse.hod@example.com').toLowerCase(),

@@ -338,6 +338,7 @@ export async function seed({ fresh = false } = {}) {
 
 export const demoLogins = () => [
   { role: 'Student', email: config.seed.studentEmail, note: 'Approved, CSE' },
+  { role: 'Student', email: config.seed.student2Email, note: 'Approved, IT' },
   { role: 'Student', email: config.seed.pendingEmail, note: 'Waiting for the CSE HOD to approve' },
   { role: 'Faculty', email: config.seed.facultyEmail, note: 'Approved, IT' },
   { role: 'HOD', email: config.seed.itHodEmail, note: 'Runs the IT department' },
